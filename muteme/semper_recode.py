@@ -14,7 +14,7 @@ with open(CODON_DICT_PATH, 'rb') as file:
     CODON_DICT = pickle.load(file)
 
 # CHECK THE CODON DICT IS IN ORDER OF INCREASING USAGE TO DECREASING FOR CODONS IN EACH AMINO ACID CATEGORY.
-
+AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
 # Load codon list
 CODON_LIST_PATH = os.path.join("/central/groups/shapirolab/idev/data/semper_mutate/packages/", 'codon_list.pkl')
 if not os.path.exists(CODON_LIST_PATH):
@@ -27,7 +27,7 @@ if CODON_LIST == {}:
     raise ValueError("codon_list is empty")
 
 
-NEB_EMAIL = "idev@caltech.edu"  # Replace with your email
+NEB_EMAIL = "jkwon@caltch.edu"  # Replace with your email
 
 
 class SemperMutate():
