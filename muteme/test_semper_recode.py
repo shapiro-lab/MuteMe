@@ -20,11 +20,18 @@ def obj():
 
 def test_identify_met_fragments():
     """
-    Purpose: Test the functionality of "identify_met_fragments" in SemperMutate class
 
-    Goal: Check that "identify_met_fragments" correctly identify indices of methionine residues given a nucleotide sequence
+    Test the ``identify_met_fragments`` method in the ``SemperMutate`` class.
 
+    :Purpose: Ensure that ``identify_met_fragments`` correctly identifies the indices of methionine residues 
+              given a nucleotide sequence.
+
+    :Returns: None
+    :Raises: AssertionError if the function does not correctly identify methionine residues.
+   
+    
     """
+
 
     # Case: RLUC_NT
     obj = SemperMutate(RLUC_NT)
@@ -45,11 +52,18 @@ def test_identify_met_fragments():
 
 def test_mut_aa_combos():
     """
-    Purpose: Test the functionality of "identify_met_fragments" in SemperMutate class
 
-    Goal: Check that "identify_met_fragments" correctly identify indices of methionine residues given a nucleotide sequence
+    Test the ``mut_aa_combos`` method in the ``SemperMutate`` class.
 
+    :Purpose: Ensure that ``mut_aa_combos`` correctly generates all amino acid variants for an input sequence
+              for the given mutation positions.
+
+    :Returns: None
+    :Raises: AssertionError if the function does not correctly generate all amino acid variants.
+   
+    
     """
+
     obj = SemperMutate(RLUC_NT) 
 
     # Case: RLUC_NT
