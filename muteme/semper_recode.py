@@ -78,6 +78,30 @@ class SemperMutate():
 
         return met_pos
 
+    def identify_aa_fragments(self, aa_char):
+        """
+        Identifies positions of a specified amino acid in a sequence and yields the sequences between occurrences.
+
+        Parameters
+        ----------
+        aa_char : str
+            Single-letter representation of the amino acid to find.
+
+        Returns
+        -------
+        list
+            List of 0-indexed positions of the specified amino acid.
+
+        list
+            List of fragments between the occurrences of the specified amino acid.
+        """
+        if len(aa_char) != 1 or not aa_char.isalpha():
+            raise ValueError("Input must be a single valid amino acid character.")
+
+        aa_pos = [i for i, aa in enumerate(self.seq) if aa == aa_char]
+
+        return aa_pos
+
 
 
     def mut_aa_combos(self, mut_pos):
@@ -325,6 +349,112 @@ class SemperMutate():
             
         return df
     
+    def generate_deepmsa_sh(step_no, job_name, email, account, base_dir, input_dir, output_dir, conda):
+        if step_no == 1:
+            job_name=f"step_1{job_name}"
+            slurm_script = f"""\
+            #!/bin/bash
 
-    
-    
+            #SBATCH --time=2-00:00:00
+            #SBATCH --cpus-per-task=20
+            #SBATCH --nodes=1
+            #SBATCH --mem=100G
+            #SBATCH --gres=gpu:p100:1
+            #SBATCH --partition=gpu
+            #SBATCH -J {job_name}
+            #SBATCH --mail-user={email}
+            #SBATCH --account={account}
+
+            #SBATCH --mail-type=BEGIN
+            #SBATCH --mail-type=END
+            #SBATCH --mail-type=FAIL
+
+
+            ## /SBATCH -p general # partition (queue)
+            ## /SBATCH -o slurm.%N.%j.out # STDOUT
+            ## /SBATCH -e slurm.%N.%j.err # STDERR
+
+            # cd {base_dir}
+
+            # use_anaconda3
+
+            # source anaconda3/bin/activate {conda}
+
+            python DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{job_name} -run_type=sbatch
+            """
+
+        elif step_no == 2:
+            job_name=f"step_2{job_name}"
+            slurm_script = f"""\
+            #!/bin/bash
+
+            #SBATCH --time=2-00:00:00
+            #SBATCH --cpus-per-task=20
+            #SBATCH --nodes=1
+            #SBATCH --mem=25G
+            #SBATCH --gres=gpu:p100:1
+            #SBATCH --partition=gpu
+            #SBATCH -J {job_name}
+            #SBATCH --mail-user={email}
+            #SBATCH --account={account}
+
+            #SBATCH --mail-type=BEGIN
+            #SBATCH --mail-type=END
+            #SBATCH --mail-type=FAIL
+
+
+            ## /SBATCH -p general # partition (queue)
+            ## /SBATCH -o slurm.%N.%j.out # STDOUT
+            ## /SBATCH -e slurm.%N.%j.err # STDERR
+
+            cd {base_dir}
+
+            # use_anaconda3
+
+            # source anaconda3/bin/activate {conda}
+
+            python DeepMSA2_IMG.py -i={input_dir} -o={output_dir}/{job_name} -run_type=sbatch
+            """        
+
+        elif step_no == 3:
+            job_name=f"step_3{job_name}"
+            slurm_script = f"""\
+            #!/bin/bash
+
+            #SBATCH --time=2-00:00:00
+            #SBATCH --cpus-per-task=20
+            #SBATCH --nodes=1
+            #SBATCH --mem=25G
+            #SBATCH --gres=gpu:p100:1
+            #SBATCH --partition=gpu
+            #SBATCH -J {job_name}
+            #SBATCH --mail-user={email}
+            #SBATCH --account={account}
+
+            #SBATCH --mail-type=BEGIN
+            #SBATCH --mail-type=END
+            #SBATCH --mail-type=FAIL
+
+
+            ## /SBATCH -p general # partition (queue)
+            ## /SBATCH -o slurm.%N.%j.out # STDOUT
+            ## /SBATCH -e slurm.%N.%j.err # STDERR
+
+            # cd {base_dir}
+
+            # use_anaconda3
+
+            # source anaconda3/bin/activate {conda}
+
+            python MSA_selection.py -i={input_dir} -o={output_dir}/{job_name} -run_type=sbatch
+            """
+
+        slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+                
+                

@@ -8,6 +8,7 @@ dependencies:
   - biopython
   - pydna
   - primer3-py
+  - pytest
   - jupyterlab
   - matplotlib
   - numpy
