@@ -355,10 +355,10 @@ class SemperMutate():
             slurm_script = f"""\
             #!/bin/bash
 
-            #SBATCH --time=2-00:00:00
+            #SBATCH --time=1-00:00:00
             #SBATCH --cpus-per-task=20
             #SBATCH --nodes=1
-            #SBATCH --mem=100G
+            #SBATCH --mem=16G
             #SBATCH --gres=gpu:p100:1
             #SBATCH --partition=gpu
             #SBATCH -J {job_name}
@@ -388,10 +388,10 @@ class SemperMutate():
             slurm_script = f"""\
             #!/bin/bash
 
-            #SBATCH --time=2-00:00:00
+            #SBATCH --time=1-00:00:00
             #SBATCH --cpus-per-task=20
             #SBATCH --nodes=1
-            #SBATCH --mem=25G
+            #SBATCH --mem=16G
             #SBATCH --gres=gpu:p100:1
             #SBATCH --partition=gpu
             #SBATCH -J {job_name}
@@ -421,10 +421,10 @@ class SemperMutate():
             slurm_script = f"""\
             #!/bin/bash
 
-            #SBATCH --time=2-00:00:00
+            #SBATCH --time=1-00:00:00
             #SBATCH --cpus-per-task=20
             #SBATCH --nodes=1
-            #SBATCH --mem=25G
+            #SBATCH --mem=16G
             #SBATCH --gres=gpu:p100:1
             #SBATCH --partition=gpu
             #SBATCH -J {job_name}
