@@ -1,5 +1,5 @@
-from muteme.semper_recode import SemperMutate
-from muteme.test_helper import generate_combos
+from MuteMe.archive.semper_recode import SemperMutate
+from MuteMe.archive.test_helper import generate_combos
 import pytest
 import itertools
 from Bio.Seq import Seq

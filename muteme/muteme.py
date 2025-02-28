@@ -500,7 +500,9 @@ class MuteMe():
 
     #     return slurm_script_path
 
-    def generate_deepmsa_sh(self, job_name, email, account, base_dir, input_dir, output_dir, conda_base, conda):
+# fix step 2/3 sh files, think about the dependencies - have to depend on the jobs it submits
+# detailed notes for how i am installing this
+    def generate_deepmsa_sh(self, job_name, email, slurm_account, base_dir, input_dir, output_dir, conda_env_name):
         os.makedirs(output_dir, exist_ok=True)
         step_1_job_name = f"step_1_{job_name}"
         step_1_script_path = os.path.join(output_dir, f"{step_1_job_name}.sh")
@@ -514,16 +516,15 @@ class MuteMe():
 #SBATCH --partition=gpu
 #SBATCH -J {step_1_job_name}
 #SBATCH --mail-user={email}
-#SBATCH --account={account}
+#SBATCH --account={slurm_account}
 #SBATCH --mail-type=BEGIN
 #SBATCH --mail-type=END
 #SBATCH --mail-type=FAIL
 
-source deactivate
-conda activate {conda_base}
-source activate {conda}
+source "{base_dir}/anaconda3/bin/activate" {conda_env_name}
 
-python DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{step_1_job_name} -run_type=sbatch
+
+python {base_dir}/DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{step_1_job_name} -run_type=sbatch
     """
         step_2_job_name = f"step_2_{job_name}"
         step_2_script_path = os.path.join(output_dir, f"{step_2_job_name}.sh")
@@ -537,16 +538,16 @@ python DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{step_1_job_name} -run_t
 #SBATCH --partition=gpu
 #SBATCH -J {step_2_job_name}
 #SBATCH --mail-user={email}
-#SBATCH --account={account}
+#SBATCH --account={slurm_account}
 #SBATCH --mail-type=BEGIN
 #SBATCH --mail-type=END
 #SBATCH --mail-type=FAIL
 
 source deactivate 
-source {conda}/bin/activate
+source {conda_env_name}/bin/activate
 
 cd {base_dir}
-python DeepMSA2_IMG.py -i={input_dir} -o={output_dir}/{step_2_job_name} -run_type=sbatch
+python DeepMSA2_IMG.py -i={base_dir} -o={output_dir}/{step_2_job_name} -run_type=sbatch
     """
         step_3_job_name = f"step_3_{job_name}"
         step_3_script_path = os.path.join(output_dir, f"{step_3_job_name}.sh")
@@ -560,13 +561,13 @@ python DeepMSA2_IMG.py -i={input_dir} -o={output_dir}/{step_2_job_name} -run_typ
 #SBATCH --partition=gpu
 #SBATCH -J {step_3_job_name}
 #SBATCH --mail-user={email}
-#SBATCH --account={account}
+#SBATCH --account={slurm_account}
 #SBATCH --mail-type=BEGIN
 #SBATCH --mail-type=END
 #SBATCH --mail-type=FAIL
 
 source deactivate 
-source {conda}/bin/activate
+source {conda_env_name}/bin/activate
 
 python MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_name} -run_type=sbatch
     """
@@ -599,12 +600,12 @@ python MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_name} -run_ty
         return step_1_script_path, step_2_script_path, step_3_script_path
 
         
-    def esm2_score(self, job_name, email, sequence, dms_input_path, predict_script, output_dir, conda_base, conda):
+    def esm2_score(self, job_name, email, sequence, dms_input_path, predict_script, output_dir, output_filename, conda_base, conda):
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
         error_log = os.path.join(output_dir, f"{job_name}_script_error.log")
-
+        output_path = os.path.join(output_dir, output_filename)
         # Properly formatted SLURM script
         slurm_script = f"""
     #!/bin/bash
@@ -631,7 +632,7 @@ MODEL="esm2_t36_3B_UR50D"
 SEQ={sequence}
 DMS_IN={dms_input_path}
 MUT_COL="mutant"
-DMS_OUT={output_dir}
+DMS_OUT={output_path}
 OFFSET=1
 STRATEGY="masked-marginals"
 

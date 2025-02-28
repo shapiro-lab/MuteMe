@@ -1,0 +1,218 @@
+created folder /tmp/jkwon/MSA_5396002502
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits3  -i /tmp/jkwon/MSA_5396002502/seq.fasta -diff inf -d /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/UniRef30_2022_02/UniRef30_2022_02 -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/hhblits.a3m  -id 99 -cov 50 -o /tmp/jkwon/MSA_5396002502/hhblits.log -n 3 -diff inf; grep -v '^>' /tmp/jkwon/MSA_5396002502/hhblits.a3m|sed 's/[a-z]//g' > /tmp/jkwon/MSA_5396002502/hhblits.aln
+Query         seq
+Match_columns 936
+No_of_seqs    1 out of 1
+Neff          1
+Searched_HMMs 22
+Date          Thu Feb 27 18:49:24 2025
+Command       /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits3 -i /tmp/jkwon/MSA_5396002502/seq.fasta -diff inf -d /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/UniRef30_2022_02/UniRef30_2022_02 -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/hhblits.a3m -id 99 -cov 50 -o /tmp/jkwon/MSA_5396002502/hhblits.log -n 3 -diff inf 
+
+ No Hit                             Prob E-value P-value  Score    SS Cols Query HMM  Template HMM
+  1 UniRef100_A0A022RJ84 Uncharact   4.9 2.6E+03  0.0081   25.4   0.0   69  275-343    27-106 (108)
+  2 UniRef100_UPI00129DC537 propro   1.9 1.3E+04   0.025   22.3   0.0   33  175-207    78-110 (136)
+  3 UniRef100_UPI00129DC537 propro   1.1 2.4E+04   0.048   20.5   0.0   30  178-207    11-40  (136)
+  4 UniRef100_UPI001C710E17 voltag   0.7 4.3E+04   0.085   20.7   0.0   35  500-534   209-243 (321)
+  5 UniRef100_UPI000703D717 baseme   0.6 4.5E+04   0.089   20.8   0.0   32  172-203    69-100 (364)
+  6 UniRef100_UPI001D0177AE hypoth   0.6 4.7E+04   0.093   17.8   0.0   40  490-529    33-73  (95)
+  7 UniRef100_A0A7S4PYF8 Hypotheti   0.5 5.3E+04    0.11   20.3   0.0   33  495-527   235-267 (356)
+  8 UniRef100_A0A822Y3H0 Uncharact   0.4 7.4E+04    0.15   15.3   0.0   20  313-332    31-50  (54)
+  9 UniRef100_E8QYS3 Uncharacteriz   0.4   8E+04    0.16   15.8   0.0   29  761-789    37-65  (76)
+ 10 UniRef100_A0A6B2KZJ2 Uncharact   0.3 1.1E+05    0.21   18.6   0.0   32  171-202    91-122 (507)
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhfilter -i /tmp/jkwon/MSA_5396002502/hhblits.a3m -o /tmp/jkwon/MSA_5396002502/hhblits.60.a3m -id 99 -cov 60; grep -v '^>' /tmp/jkwon/MSA_5396002502/hhblits.60.a3m|sed 's/[a-z]//g' > /tmp/jkwon/MSA_5396002502/hhblits.60.aln
+hhlib=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA
+Input file = /tmp/jkwon/MSA_5396002502/hhblits.a3m
+Output file = /tmp/jkwon/MSA_5396002502/hhblits.60.a3m
+Read /tmp/jkwon/MSA_5396002502/hhblits.a3m with 1 sequences
+Alignment in /tmp/jkwon/MSA_5396002502/hhblits.a3m contains 936 match states
+1 out of 1 sequences passed filter (60% min coverage, 99% max pairwise sequence identity)
+Writing A3M alignment to /tmp/jkwon/MSA_5396002502/hhblits.60.a3m
+Done
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/qjackhmmer --cpu 10 -N 3 -E 10 --incE 1e-3 -A /tmp/jkwon/MSA_5396002502/jackblits.0.first --tblout /tmp/jkwon/MSA_5396002502/jackblits.0.tbl -o /tmp/jkwon/MSA_5396002502/jackblits.0.out /tmp/jkwon/MSA_5396002502/seq.fasta /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/uniref90/uniref90.fasta; /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/esl-sfetch -f /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/uniref90/uniref90.fasta /tmp/jkwon/MSA_5396002502/jackblits.0.tbl|sed 's/*//g' > /tmp/jkwon/MSA_5396002502/jackblits.0.fseqs
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/scripts/hhblitsdb.pl -o /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb -ia3m /tmp/jkwon/MSA_5396002502/jackblits-mya3m -cpu 10
+Generating seq219 files in /tmp/jkwon/593192/ from a3m files /tmp/jkwon/MSA_5396002502/jackblits-mya3m/*.a3m
+
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/scripts/multithread.pl '/tmp/jkwon/MSA_5396002502/jackblits-mya3m/*.a3m' '/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/cstranslate -i $file -o /tmp/jkwon/593192/$base.seq219 -D /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/context_data.lib -A /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/cs219.lib -x 0.3 -c 4 1>>/dev/null 2>>/dev/null' -cpu 10
+1 files read in ...
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/cstranslate -i /tmp/jkwon/MSA_5396002502/jackblits-mya3m/seq.a3m -o /tmp/jkwon/593192/seq.seq219 -D /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/context_data.lib -A /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/cs219.lib -x 0.3 -c 4 1>>/dev/null 2>>/dev/null 
+All processes should be finished now
+
+Generating hhm files in /tmp/jkwon/593192/ from a3m files /tmp/jkwon/MSA_5396002502/jackblits-mya3m/*.a3m/
+
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/scripts/multithread.pl '/tmp/jkwon/MSA_5396002502/jackblits-mya3m/*.a3m' '/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhmake -i $file -o /tmp/jkwon/593192/$base.hhm  1>/dev/null 2>>/dev/null' -cpu 10
+1 files read in ...
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhmake -i /tmp/jkwon/MSA_5396002502/jackblits-mya3m/seq.a3m -o /tmp/jkwon/593192/seq.hhm  1>/dev/null 2>>/dev/null 
+All processes should be finished now
+Creating packed A3M database file /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb_a3m_db ...
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/ffindex_build -s -f /tmp/jkwon/593192/a3m.filelist /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb_a3m_db /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb_a3m_db.index
+Creating packed HHM database file /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb_hhm_db ...
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/ffindex_build -s -f /tmp/jkwon/593192/hhm.filelist /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb_hhm_db /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb_hhm_db.index
+
+New number of a3m files in db:    1
+New number of hhm files in db:    1
+New number of seq219 files in db: 1
+
+$ rm -rf /tmp/jkwon/593192
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits  -i /tmp/jkwon/MSA_5396002502/hhblits.a3m -diff inf -d /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/jackblits.a3m  -id 99 -cov 50 -o /tmp/jkwon/MSA_5396002502/jackblits.log -n 3 -diff inf; grep -v '^>' /tmp/jkwon/MSA_5396002502/jackblits.a3m|sed 's/[a-z]//g' > /tmp/jkwon/MSA_5396002502/jackblits.aln
+hhlib=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA
+Reading in 1 column state sequences with a total of 946 residues
+
+Iteration 1
+Prefiltering database
+.
+HMMs passed 1st prefilter (gapless profile-profile alignment)  :      1
+HMMs passed 2nd prefilter (gapped profile-profile alignment)   :      1
+HMMs passed 2nd prefilter and not found in previous iterations :      1
+Scoring 1 HMMs using HMM-HMM Viterbi alignment
+
+Realigning 0 HMMs using HMM-HMM Maximum Accuracy algorithm
+
+Merging hits to query profile
+1 sequences belonging to 1 database HMMs found with an E-value < 0.001       
+Number of effective sequences of resulting query HMM: Neff = 1.00
+
+Iteration 2
+Prefiltering database
+.
+HMMs passed 1st prefilter (gapless profile-profile alignment)  :      1
+No HMMs pass prefilter => Stop searching!
+
+Query         seq
+Match_columns 936
+No_of_seqs    1 out of 2
+Neff          1.0 
+Searched_HMMs 1
+Date          Thu Feb 27 18:59:34 2025
+Command       /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits -i /tmp/jkwon/MSA_5396002502/hhblits.a3m -diff inf -d /tmp/jkwon/MSA_5396002502/jackblits-mydb/mydb -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/jackblits.a3m -id 99 -cov 50 -o /tmp/jkwon/MSA_5396002502/jackblits.log -n 3 -diff inf 
+
+ No Hit                             Prob E-value P-value  Score    SS Cols Query HMM  Template HMM
+
+
+Writing A3M alignment to /tmp/jkwon/MSA_5396002502/jackblits.a3m
+Done
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhfilter -i /tmp/jkwon/MSA_5396002502/jackblits.a3m -o /tmp/jkwon/MSA_5396002502/jackblits.60.a3m -id 99 -cov 60; grep -v '^>' /tmp/jkwon/MSA_5396002502/jackblits.60.a3m|sed 's/[a-z]//g' > /tmp/jkwon/MSA_5396002502/jackblits.60.aln
+hhlib=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA
+Input file = /tmp/jkwon/MSA_5396002502/jackblits.a3m
+Output file = /tmp/jkwon/MSA_5396002502/jackblits.60.a3m
+Read /tmp/jkwon/MSA_5396002502/jackblits.a3m with 1 sequences
+Alignment in /tmp/jkwon/MSA_5396002502/jackblits.a3m contains 936 match states
+1 out of 1 sequences passed filter (60% min coverage, 99% max pairwise sequence identity)
+Writing A3M alignment to /tmp/jkwon/MSA_5396002502/jackblits.60.a3m
+Done
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits3 -i /tmp/jkwon/MSA_5396002502/seq.fasta -diff inf -d /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/bfd/bfd_metaclust_clu_complete_id30_c90_final_seq.sorted_opt -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/hhblits3.0.a3m  -id 99 -cov 40 -o /tmp/jkwon/MSA_5396002502/hhblits3.0.log -n 3 -diff inf -e 1
+Query         seq
+Match_columns 936
+No_of_seqs    1 out of 1
+Neff          1
+Searched_HMMs 20
+Date          Thu Feb 27 19:03:03 2025
+Command       /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits3 -i /tmp/jkwon/MSA_5396002502/seq.fasta -diff inf -d /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/bfd/bfd_metaclust_clu_complete_id30_c90_final_seq.sorted_opt -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/hhblits3.0.a3m -id 99 -cov 40 -o /tmp/jkwon/MSA_5396002502/hhblits3.0.log -n 3 -diff inf -e 1 
+
+ No Hit                             Prob E-value P-value  Score    SS Cols Query HMM  Template HMM
+  1 ERR1712137_798223               11.6 1.8E+03  0.0026   30.8   0.0   37  705-741   101-137 (221)
+  2 SRR3954452_8659261               6.0 4.6E+03  0.0062   27.6   0.0   32  442-473   122-153 (195)
+  3 SRR4051794_38586801              1.1 3.8E+04    0.05   20.5   0.0   30  492-521    16-45  (137)
+  4 SRR5581483_2349165               0.9 4.2E+04   0.061   22.3   0.0   36  466-501    84-119 (327)
+  5 ERR1700753_3658475               0.7 5.9E+04   0.079   19.2   0.0   31  500-530    41-71  (131)
+  6 SRR6478735_334253                0.7 5.9E+04   0.081   19.9   0.0   88  433-520    62-150 (178)
+  7 SRR5579871_1533099               0.4 8.2E+04    0.14   19.9   0.0   15  432-446    91-105 (316)
+  8 ERR1019366_3446094               0.3 1.1E+05    0.19   18.7   0.0   26  426-451   215-240 (300)
+  9 SRR6185503_6276293               0.2 1.8E+05    0.25   16.6   0.0   48  881-928    35-82  (200)
+ 10 ERR1712137_798223                0.2 2.5E+05    0.35   15.6   0.0   11  419-429   124-134 (221)
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/scripts/hhblitsdb.pl -o /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb -ia3m /tmp/jkwon/MSA_5396002502/hhblits3-mya3m -cpu 10
+Generating seq219 files in /tmp/jkwon/593457/ from a3m files /tmp/jkwon/MSA_5396002502/hhblits3-mya3m/*.a3m
+
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/scripts/multithread.pl '/tmp/jkwon/MSA_5396002502/hhblits3-mya3m/*.a3m' '/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/cstranslate -i $file -o /tmp/jkwon/593457/$base.seq219 -D /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/context_data.lib -A /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/cs219.lib -x 0.3 -c 4 1>>/dev/null 2>>/dev/null' -cpu 10
+2 files read in ...
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/cstranslate -i /tmp/jkwon/MSA_5396002502/hhblits3-mya3m/bfd0_seq.a3m -o /tmp/jkwon/593457/bfd0_seq.seq219 -D /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/context_data.lib -A /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/cs219.lib -x 0.3 -c 4 1>>/dev/null 2>>/dev/null 
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/cstranslate -i /tmp/jkwon/MSA_5396002502/hhblits3-mya3m/seq.a3m -o /tmp/jkwon/593457/seq.seq219 -D /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/context_data.lib -A /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/data/cs219.lib -x 0.3 -c 4 1>>/dev/null 2>>/dev/null 
+All processes should be finished now
+
+Generating hhm files in /tmp/jkwon/593457/ from a3m files /tmp/jkwon/MSA_5396002502/hhblits3-mya3m/*.a3m/
+
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/scripts/multithread.pl '/tmp/jkwon/MSA_5396002502/hhblits3-mya3m/*.a3m' '/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhmake -i $file -o /tmp/jkwon/593457/$base.hhm  1>/dev/null 2>>/dev/null' -cpu 10
+2 files read in ...
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhmake -i /tmp/jkwon/MSA_5396002502/hhblits3-mya3m/bfd0_seq.a3m -o /tmp/jkwon/593457/bfd0_seq.hhm  1>/dev/null 2>>/dev/null 
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhmake -i /tmp/jkwon/MSA_5396002502/hhblits3-mya3m/seq.a3m -o /tmp/jkwon/593457/seq.hhm  1>/dev/null 2>>/dev/null 
+All processes should be finished now
+Creating packed A3M database file /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb_a3m_db ...
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/ffindex_build -s -f /tmp/jkwon/593457/a3m.filelist /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb_a3m_db /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb_a3m_db.index
+Creating packed HHM database file /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb_hhm_db ...
+$ /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/ffindex_build -s -f /tmp/jkwon/593457/hhm.filelist /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb_hhm_db /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb_hhm_db.index
+
+New number of a3m files in db:    2
+New number of hhm files in db:    2
+New number of seq219 files in db: 2
+
+$ rm -rf /tmp/jkwon/593457
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits  -i /tmp/jkwon/MSA_5396002502/jackblits.a3m -diff inf -d /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/hhblits3.a3m  -id 99 -cov 50 -o /tmp/jkwon/MSA_5396002502/hhblits3.log -n 3 -diff inf; grep -v '^>' /tmp/jkwon/MSA_5396002502/hhblits3.a3m|sed 's/[a-z]//g' > /tmp/jkwon/MSA_5396002502/hhblits3.aln
+hhlib=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA
+Reading in 2 column state sequences with a total of 1892 residues
+
+Iteration 1
+Prefiltering database
+.
+HMMs passed 1st prefilter (gapless profile-profile alignment)  :      2
+HMMs passed 2nd prefilter (gapped profile-profile alignment)   :      2
+HMMs passed 2nd prefilter and not found in previous iterations :      2
+Scoring 2 HMMs using HMM-HMM Viterbi alignment
+
+Realigning 0 HMMs using HMM-HMM Maximum Accuracy algorithm
+
+Merging hits to query profile
+2 sequences belonging to 2 database HMMs found with an E-value < 0.001       
+Number of effective sequences of resulting query HMM: Neff = 1.00
+
+Iteration 2
+Prefiltering database
+.
+HMMs passed 1st prefilter (gapless profile-profile alignment)  :      2
+No HMMs pass prefilter => Stop searching!
+
+Query         seq
+Match_columns 936
+No_of_seqs    1 out of 3
+Neff          1.0 
+Searched_HMMs 2
+Date          Thu Feb 27 19:03:19 2025
+Command       /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhblits -i /tmp/jkwon/MSA_5396002502/jackblits.a3m -diff inf -d /tmp/jkwon/MSA_5396002502/hhblits3-mydb/mydb -cpu 10 -oa3m /tmp/jkwon/MSA_5396002502/hhblits3.a3m -id 99 -cov 50 -o /tmp/jkwon/MSA_5396002502/hhblits3.log -n 3 -diff inf 
+
+ No Hit                             Prob E-value P-value  Score    SS Cols Query HMM  Template HMM
+
+
+Writing A3M alignment to /tmp/jkwon/MSA_5396002502/hhblits3.a3m
+Done
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/hhfilter -i /tmp/jkwon/MSA_5396002502/hhblits3.a3m -o /tmp/jkwon/MSA_5396002502/hhblits3.60.a3m -id 99 -cov 60; grep -v '^>' /tmp/jkwon/MSA_5396002502/hhblits3.60.a3m|sed 's/[a-z]//g' > /tmp/jkwon/MSA_5396002502/hhblits3.60.aln
+hhlib=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA
+Input file = /tmp/jkwon/MSA_5396002502/hhblits3.a3m
+Output file = /tmp/jkwon/MSA_5396002502/hhblits3.60.a3m
+Read /tmp/jkwon/MSA_5396002502/hhblits3.a3m with 1 sequences
+Alignment in /tmp/jkwon/MSA_5396002502/hhblits3.a3m contains 936 match states
+1 out of 1 sequences passed filter (60% min coverage, 99% max pairwise sequence identity)
+Writing A3M alignment to /tmp/jkwon/MSA_5396002502/hhblits3.60.a3m
+Done
+sed = /tmp/jkwon/MSA_5396002502/jackblits.aln |sed 'N;s/\n/\t/'|sed 's/^/>/g'|sed 's/\t/\n/g'|/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/qhmmbuild -n aln --amino -O /tmp/jkwon/MSA_5396002502/hmmsearch.afq --informat afa /tmp/jkwon/MSA_5396002502/hmmsearch.hmm -
+# qhmmbuild :: profile HMM construction from multiple sequence alignments
+# HMMER 3.1b2 (February 2015); http://hmmer.org/
+# Copyright (C) 2015 Howard Hughes Medical Institute.
+# Freely distributed under the GNU General Public License (GPLv3).
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+# input alignment file:             -
+# output HMM file:                  /tmp/jkwon/MSA_5396002502/hmmsearch.hmm
+# name (the single) HMM:            aln
+# processed alignment resaved to:   /tmp/jkwon/MSA_5396002502/hmmsearch.afq
+# input alignment is asserted as:   protein
+# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+
+# idx name                  nseq  alen  mlen eff_nseq re/pos description
+#---- -------------------- ----- ----- ----- -------- ------ -----------
+1     aln                      1   936   936     0.37  0.594 
+
+# CPU time: 1.41u 0.00s 00:00:01.41 Elapsed: 00:00:01.43
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/qhmmsearch --cpu 10 -E 10 --incE 1e-3 -A /tmp/jkwon/MSA_5396002502/hmmsearch.0.match --tblout /tmp/jkwon/MSA_5396002502/hmmsearch.0.tbl -o /tmp/jkwon/MSA_5396002502/hmmsearch.0.out /tmp/jkwon/MSA_5396002502/hmmsearch.hmm /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/mgnify/mgy_clusters.fasta; /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/qMSA/bin/esl-sfetch -f /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/mgnify/mgy_clusters.fasta /tmp/jkwon/MSA_5396002502/hmmsearch.0.tbl|sed 's/*//g' > /tmp/jkwon/MSA_5396002502/hmmsearch.0.fseqs

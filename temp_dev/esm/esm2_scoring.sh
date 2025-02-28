@@ -5,7 +5,7 @@
 #SBATCH --nodes=1
 #SBATCH --mem=100G
 #SBATCH -J "ESM2_scoring"
-#SBATCH --mail-user=idev@caltech.edu
+#SBATCH --mail-user=jkwon@caltech.edu
 
 #SBATCH --mail-type=BEGIN
 #SBATCH --mail-type=END
@@ -16,13 +16,13 @@
 ## /SBATCH -o slurm.%N.%j.out # STDOUT
 ## /SBATCH -e slurm.%N.%j.err # STDERR
 
-source activate esmfold
+source activate esmfold_3
 
 MODEL="esm2_t36_3B_UR50D" # esm1v_t33_650M_UR90S_1  esm1v_t33_650M_UR90S_2 esm1v_t33_650M_UR90S_3 esm1v_t33_650M_UR90S_4 esm1v_t33_650M_UR90S_5 esm2_t36_3B_UR50D esm2_t48_15B_UR50D"
 SEQ="MEYPYDVPDYAGSAVSVTPIRDTKWLTLEVCREFQRGTCSRPDTECKFAHPSKSCQVENGRVIACFDSLKGRCSRENCKYLHPPPHLKTQLEINGRNNLIQQKNMAMLAQQMQLANAMMPGAPLQPVPMFSVAPSLATNASAAAFNPYLGPVSPSLVPAEILPTAPMLVTGNPGVPVPAAAAAAAQKLMRTDRLEVCREYQRGNCNRGENDCRFAHPADSTMIDTNDNTVTVCMDYIKGRCSREKCKYFHPPAHLQAKIKAAQYQVNQAAAAPKKKRKVE"
 DMS_IN="/central/groups/shapirolab/idev/data/semper_mutate/tests/data/mbnl1_mut_esm_score.csv"
 MUT_COL="mutant"
-DMS_OUT="/central/groups/shapirolab/idev/data/semper_mutate/tests/data/mbnl1_mut_esm_score_masked_marginals.csv"
+DMS_OUT="/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/esm"
 OFFSET=1
 STRATEGY="masked-marginals"
 

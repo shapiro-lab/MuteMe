@@ -1,0 +1,14 @@
+#!/bin/bash
+#SBATCH --job-name=dMSA_step_1_RLUC
+#SBATCH --output=/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/step_1_RLUC/record/dMSA_step_1_RLUC.out
+#SBATCH --error=/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/step_1_RLUC/record/dMSA_step_1_RLUC.err
+#SBATCH --partition=gpu
+#SBATCH --nodes=1
+#SBATCH --mem=15GB
+#SBATCH --ntasks-per-node=10
+#SBATCH --export=ALL
+#SBATCH -t 24:00:00
+#SBATCH --account=shapirolab
+
+
+/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/anaconda3/bin/python /resnick/groups/shapirolab/jkwon/installs/DeepMSA2/bin/dMSA/scripts/build_MSA.py -hhblitsdb=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/uniclust30_2017_04/uniclust30_2017_04 -jackhmmerdb=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/uniref90/uniref90.fasta -hmmsearchdb=/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/database/metaclust/metaclust.fasta -ncpu=10 /resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/step_1_RLUC/MSA/dMSA.fasta
