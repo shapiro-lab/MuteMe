@@ -1,2 +1,0 @@
-/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/step_1_RLUC/record/qMSA_step_1_RLUC	 at Thu Feb 27 06:47:22 PM PST 2025 Submitted batch job 47618142
-/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/step_1_RLUC/record/dMSA_step_1_RLUC	 at Thu Feb 27 06:47:22 PM PST 2025 Submitted batch job 47618143

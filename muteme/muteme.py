@@ -503,6 +503,7 @@ class MuteMe():
 # fix step 2/3 sh files, think about the dependencies - have to depend on the jobs it submits
 # detailed notes for how i am installing this
     def generate_deepmsa_sh(self, job_name, email, slurm_account, base_dir, input_dir, output_dir, conda_env_name):
+        # make one directory for all the files, no seperate step 1/2/3 directory
         os.makedirs(output_dir, exist_ok=True)
         step_1_job_name = f"step_1_{job_name}"
         step_1_script_path = os.path.join(output_dir, f"{step_1_job_name}.sh")
@@ -543,11 +544,9 @@ python {base_dir}/DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{step_1_job_n
 #SBATCH --mail-type=END
 #SBATCH --mail-type=FAIL
 
-source deactivate 
-source {conda_env_name}/bin/activate
+source "{base_dir}/anaconda3/bin/activate" {conda_env_name}
 
-cd {base_dir}
-python DeepMSA2_IMG.py -i={base_dir} -o={output_dir}/{step_2_job_name} -run_type=sbatch
+python {base_dir}/DeepMSA2_IMG.py -i={output_dir}/{step_1_job_name} -o={output_dir}/{step_2_job_name} -run_type=sbatch
     """
         step_3_job_name = f"step_3_{job_name}"
         step_3_script_path = os.path.join(output_dir, f"{step_3_job_name}.sh")
@@ -566,10 +565,9 @@ python DeepMSA2_IMG.py -i={base_dir} -o={output_dir}/{step_2_job_name} -run_type
 #SBATCH --mail-type=END
 #SBATCH --mail-type=FAIL
 
-source deactivate 
-source {conda_env_name}/bin/activate
+source "{base_dir}/anaconda3/bin/activate" {conda_env_name}
 
-python MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_name} -run_type=sbatch
+python {base_dir}/MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_name} -run_type=sbatch
     """
         def write_script(script_path, script_content):
             with open(script_path, "w", newline="\n") as script_file:
@@ -600,7 +598,7 @@ python MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_name} -run_ty
         return step_1_script_path, step_2_script_path, step_3_script_path
 
         
-    def esm2_score(self, job_name, email, sequence, dms_input_path, predict_script, output_dir, output_filename, conda_base, conda):
+    def esm2_score(self, job_name, model, email, sequence, dms_input_path, predict_script, output_dir, output_filename, conda_base, conda):
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
@@ -628,7 +626,7 @@ set -x
 source {conda_base}
 conda activate {conda}
 
-MODEL="esm2_t36_3B_UR50D" 
+MODEL={model}
 SEQ={sequence}
 DMS_IN={dms_input_path}
 MUT_COL="mutant"

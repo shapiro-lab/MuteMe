@@ -1,0 +1,8 @@
+cp: cannot create regular file '/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/deepmsa2_testfiles/step_2_RLUC/seq.txt': No such file or directory
+cp: cannot create regular file '/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/deepmsa2_testfiles/step_2_RLUC/seq.fasta': No such file or directory
+Traceback (most recent call last):
+  File "/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/DeepMSA2_IMG.py", line 105, in <module>
+    Lch = fasta2len(f"{datadir}/MSA/qMSA.fasta")
+  File "/resnick/groups/shapirolab/jkwon/installs/DeepMSA2/utils.py", line 7, in fasta2len
+    seqfile=open(filename,'r')
+FileNotFoundError: [Errno 2] No such file or directory: '/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/deepmsa2_testfiles/step_2_RLUC/MSA/qMSA.fasta'

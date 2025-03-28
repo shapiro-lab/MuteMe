@@ -1,0 +1,16 @@
+Input sequence file parameter -i is required!
+
+DeepMSA2_IMG.py 
+
+    MSA construction by mMSA, it will use JGIclust, MetaSourceDB and TaraDB databases.
+    you may need run two times of this script to get the final results.
+
+Usage: DeepMSA2_IMG.py [option]
+
+    required options:
+    -i=/home/simth/test/seq.fasta
+    -o=/home/simth/test (This should be the same output directory with DeepMSA2_noIMG.py step)
+
+    optional options:
+    -run_type=local (default) or sbatch
+
