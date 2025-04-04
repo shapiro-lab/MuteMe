@@ -579,21 +579,21 @@ python {base_dir}/MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_na
         write_script(step_2_script_path, step_2_script)
         write_script(step_3_script_path, step_3_script)
 
-        # Submit Step 1 and capture its Job ID
-        step_1_submit = subprocess.run(["sbatch", step_1_script_path], capture_output=True, text=True)
-        step_1_job_id = step_1_submit.stdout.strip().split()[-1]  # Extracts job ID
+        # # Submit Step 1 and capture its Job ID
+        # step_1_submit = subprocess.run(["sbatch", step_1_script_path], capture_output=True, text=True)
+        # step_1_job_id = step_1_submit.stdout.strip().split()[-1]  # Extracts job ID
 
-        # Submit Step 2, dependent on Step 1
-        step_2_submit = subprocess.run(["sbatch", f"--dependency=afterok:{step_1_job_id}", step_2_script_path], capture_output=True, text=True)
-        step_2_job_id = step_2_submit.stdout.strip().split()[-1]  # Extracts job ID
+        # # Submit Step 2, dependent on Step 1
+        # step_2_submit = subprocess.run(["sbatch", f"--dependency=afterok:{step_1_job_id}", step_2_script_path], capture_output=True, text=True)
+        # step_2_job_id = step_2_submit.stdout.strip().split()[-1]  # Extracts job ID
 
-        # Submit Step 3, dependent on Step 2
-        step_3_submit = subprocess.run(["sbatch", f"--dependency=afterok:{step_2_job_id}", step_3_script_path], capture_output=True, text=True)
-        step_3_job_id = step_3_submit.stdout.strip().split()[-1]  # Extracts job ID
+        # # Submit Step 3, dependent on Step 2
+        # step_3_submit = subprocess.run(["sbatch", f"--dependency=afterok:{step_2_job_id}", step_3_script_path], capture_output=True, text=True)
+        # step_3_job_id = step_3_submit.stdout.strip().split()[-1]  # Extracts job ID
 
-        print(f"Submitted Step 1: Job ID {step_1_job_id}")
-        print(f"Submitted Step 2: Job ID {step_2_job_id} (depends on Step 1)")
-        print(f"Submitted Step 3: Job ID {step_3_job_id} (depends on Step 2)")
+        # print(f"Submitted Step 1: Job ID {step_1_job_id}")
+        # print(f"Submitted Step 2: Job ID {step_2_job_id} (depends on Step 1)")
+        # print(f"Submitted Step 3: Job ID {step_3_job_id} (depends on Step 2)")
 
         return step_1_script_path, step_2_script_path, step_3_script_path
 
