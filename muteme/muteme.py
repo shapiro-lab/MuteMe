@@ -414,7 +414,7 @@ class MuteMe():
     #         ## /SBATCH -o slurm.%N.%j.out # STDOUT
     #         ## /SBATCH -e slurm.%N.%j.err # STDERR
 
-    #         # cd {base_dir}
+    #         # cd {base_dir} 
 
     #         # use_anaconda3
 
@@ -546,7 +546,7 @@ python {base_dir}/DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{step_1_job_n
 
 source "{base_dir}/anaconda3/bin/activate" {conda_env_name}
 
-python {base_dir}/DeepMSA2_IMG.py -i={output_dir}/{step_1_job_name} -o={output_dir}/{step_2_job_name} -run_type=sbatch
+python {base_dir}/DeepMSA2_IMG.py -i={output_dir}/{step_1_job_name}/seq.fasta -o={output_dir}/{step_1_job_name} -run_type=sbatch
     """
         step_3_job_name = f"step_3_{job_name}"
         step_3_script_path = os.path.join(output_dir, f"{step_3_job_name}.sh")
@@ -567,7 +567,7 @@ python {base_dir}/DeepMSA2_IMG.py -i={output_dir}/{step_1_job_name} -o={output_d
 
 source "{base_dir}/anaconda3/bin/activate" {conda_env_name}
 
-python {base_dir}/MSA_selection.py -i={input_dir} -o={output_dir}/{step_3_job_name} -run_type=sbatch
+python {base_dir}/MSA_selection.py -i={input_dir} -o={output_dir}/{step_1_job_name} -run_type=sbatch
     """
         def write_script(script_path, script_content):
             with open(script_path, "w", newline="\n") as script_file:
@@ -659,5 +659,69 @@ python {predict_script} \
         subprocess.run(["sbatch", slurm_script_path])
 
         return slurm_script_path
+    
+    def slurm_protein_mpnnddg_singularity(job_name_str, email, input_dir, model_type, input_PDB_path, output_file, conda):
+        """Takes in a batch of"""
+
+        job_name=f"protein_mpnn_ddg_{job_name_str}"
+
+        slurm_script = f"""\
+    #!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --time=2-00:00:00
+#SBATCH --partition=gpu
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=50G
+#SBATCH --gres=gpu:p100:1
+
+#SBATCH --output={input_dir}/{job_name}_%j.out
+#SBATCH --error={input_dir}/{job_name}_%j.err
+#SBATCH --mail-user={email}
+
+
+source activate {conda} 
+
+if [ ! -f {input_dir}proteinmpnn_ddg_1.0.0_base.sif ]; then
+    singularity pull {input_dir}proteinmpnn_ddg_1.0.0_base.sif docker://ghcr.io/peptoneltd/proteinmpnn_ddg:1.0.0_base
+fi
+
+export MPLBACKEND=Agg  # Set Matplotlib to use a non-interactive backend
+
+# singularity exec --nv {input_dir}proteinmpnn_ddg_1.0.0_base.sif \
+# /opt/conda/bin/python3 -c "import jax; print(jax.devices())"
+
+
+# Run the command
+singularity exec --nv --bind {input_dir}:/workspace/input {input_dir}proteinmpnn_ddg_1.0.0_base.sif /opt/conda/bin/python3 /app/proteinmpnn_ddg/predict.py \\
+    --pdb_path /workspace/input/{os.path.basename(input_PDB_path)} \\
+    --chains A \\
+    --outpath /workspace/input/{output_file} \\
+    --seed 42 \\
+    --model_name {model_type}
+
+"""
+        # Write the script to a file
+        slurm_script_path = os.path.join(input_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+    
+    
+    
+    def run_slurm_protein_mpnnddg(input_dirs, relaxed_PDB_path_list, job_name_str, email, input_dir, model_type, output_file, conda):
+        for input_dir, input_pdb in zip(input_dirs, relaxed_PDB_path_list):
+            slurm_protein_mpnnddg_singularity(job_name_str=job_name_str,
+                                        email=email,
+                                        input_dir = input_dir, 
+                                        model_type = model_type, 
+                                        input_PDB_path = input_pdb,
+                                        output_file = output_file,
+                                        conda=conda)
                     
                     
