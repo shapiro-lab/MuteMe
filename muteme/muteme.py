@@ -546,7 +546,9 @@ python {base_dir}/DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{step_1_job_n
 
 source "{base_dir}/anaconda3/bin/activate" {conda_env_name}
 
-python {base_dir}/DeepMSA2_IMG.py -i={output_dir}/{step_1_job_name}/seq.fasta -o={output_dir}/{step_1_job_name} -run_type=sbatch
+# python {base_dir}/DeepMSA2_IMG.py -i={output_dir}/{step_1_job_name}/seq.fasta -o={output_dir}/{step_1_job_name} -run_type=sbatch
+python {base_dir}/DeepMSA2_IMG.py -i={input_dir} -o={output_dir}/{step_1_job_name} -run_type=sbatch
+
     """
         step_3_job_name = f"step_3_{job_name}"
         step_3_script_path = os.path.join(output_dir, f"{step_3_job_name}.sh")
@@ -723,5 +725,63 @@ singularity exec --nv --bind {input_dir}:/workspace/input {input_dir}proteinmpnn
                                         input_PDB_path = input_pdb,
                                         output_file = output_file,
                                         conda=conda)
+    
+
+    def slurm_ligand_mpnn(job_name_str, outdir, package_bin, model_type,model_path, input_PDB_path, no_batches=10):
+    """Takes in a batch of"""
+
+    job_name=f"ligand_mpnn_{job_name_str}"
+
+    slurm_script = f"""\
+#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --time=2-00:00:00
+## /SBATCH -p general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=100G
+
+#SBATCH --output={outdir}/{job_name}_%j.out
+#SBATCH --error={outdir}/{job_name}_%j.err
+#SBATCH --mail-user=idev@caltech.edu
+
+
+source activate ligandmpnn_env  # Load any required modules
+
+#temp_dir=$(mktemp -d)
+
+#cd ${{temp_dir}}
+cd {outdir}
+
+# Run the LigandMPNN command
+python {package_bin}/score.py \
+        --model_type {model_type} \
+        --checkpoint_ligand_mpnn {model_path} \
+        --single_aa_score 1\
+        --pdb_path {input_PDB_path} \
+        --out_folder {outdir} \
+        --use_sequence 1\
+        --batch_size 1 \
+        --number_of_batches {no_batches}
+
+# for file in ${{temp_dir}}/*; do
+#     base_name=$(basename "$file")  # Extract the file name
+#     mv "$file" "{outdir}/${{base_name}}"  # Move and rename
+# done
+
+# if [ -d "${{temp_dir}}" ]; then
+#     rm -rf "${{temp_dir}}"
+# fi
+    """
+    # Write the script to a file
+    slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
+    with open(slurm_script_path, "w") as script_file:
+        script_file.write(slurm_script)
+
+    # Submit the SLURM job
+    subprocess.run(["sbatch", slurm_script_path])
+
+    return slurm_script_path
                     
                     
