@@ -1,4 +1,4 @@
-name: cloning_sandbox
+name: muteme
 channels:
   - conda-forge
   - bioconda
