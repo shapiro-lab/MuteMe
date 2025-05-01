@@ -662,6 +662,61 @@ python {predict_script} \
 
         return slurm_script_path
     
+    def esmc_score(self, job_name, model, email, input_fasta_path, codon_dict, base_dir, predict_script, output_dir, output_filename, conda_base, conda):
+        os.makedirs(output_dir, exist_ok=True)
+        stdout_log = os.path.join(output_dir, f"{job_name}.out")
+        stderr_log = os.path.join(output_dir, f"{job_name}.err")
+        error_log = os.path.join(output_dir, f"{job_name}_script_error.log")
+        output_path = os.path.join(output_dir, output_filename)
+        # Properly formatted SLURM script
+        slurm_script = f"""
+    #!/bin/bash
+#SBATCH --time=2-00:00:00
+#SBATCH --cpus-per-task=26
+#SBATCH --nodes=1
+#SBATCH --mem=100G
+#SBATCH -J {job_name}
+#SBATCH --mail-user={email}
+#SBATCH --mail-type=BEGIN
+#SBATCH --mail-type=END
+#SBATCH --mail-type=FAIL
+
+# /SBATCH -p general # partition (queue)
+# /SBATCH -o {stdout_log} # STDOUT
+# /SBATCH -e {stderr_log} # STDERR
+
+set -x
+
+source {conda_base}
+conda activate {conda}
+
+MODEL = {model}
+BASE_DIR={base_dir}
+INPUT_FASTA={input_fasta_path}
+CODON_DIC="{codon_dict}"
+
+export CUDA_VISIBLE_DEVICES=""
+python {predict_script} \
+    --model_name $MODEL \
+    --base-dir $BASE_DIR \
+    --input-fasta-path $INPUT_FASTA \
+    --codon-dict $CODON_DIC 
+    """
+
+        slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
+
+        # Ensure script is written with correct newlines
+        with open(slurm_script_path, "w", newline="\n") as script_file:
+            script_file.write(slurm_script.strip() + "\n")  # Strip any leading/trailing spaces & ensure a final newline
+
+        # Make the script executable (optional, but prevents permission issues)
+        os.chmod(slurm_script_path, 0o755)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+    
     def slurm_protein_mpnnddg_singularity(job_name_str, email, input_dir, model_type, input_PDB_path, output_file, conda):
         """Takes in a batch of"""
 
@@ -728,12 +783,12 @@ singularity exec --nv --bind {input_dir}:/workspace/input {input_dir}proteinmpnn
     
 
     def slurm_ligand_mpnn(job_name_str, outdir, package_bin, model_type,model_path, input_PDB_path, no_batches=10):
-    """Takes in a batch of"""
+        """Takes in a batch of"""
 
-    job_name=f"ligand_mpnn_{job_name_str}"
+        job_name=f"ligand_mpnn_{job_name_str}"
 
-    slurm_script = f"""\
-#!/bin/bash
+        slurm_script = f"""\
+    #!/bin/bash
 #SBATCH --job-name={job_name}
 #SBATCH --time=2-00:00:00
 ## /SBATCH -p general
@@ -774,14 +829,14 @@ python {package_bin}/score.py \
 #     rm -rf "${{temp_dir}}"
 # fi
     """
-    # Write the script to a file
-    slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
-    with open(slurm_script_path, "w") as script_file:
-        script_file.write(slurm_script)
+        # Write the script to a file
+        slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+ 
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
 
-    # Submit the SLURM job
-    subprocess.run(["sbatch", slurm_script_path])
-
-    return slurm_script_path
+        return slurm_script_path
                     
                     
