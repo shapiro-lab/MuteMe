@@ -6,8 +6,14 @@ import pickle
 import itertools
 from Bio.Seq import Seq
 import pandas as pd
+from Bio import SeqIO
+from Bio.SeqRecord import SeqRecord
+from Bio.SeqIO.FastaIO import FastaWriter
 
+import gemmi
+import textwrap
 
+BASE_DIR = os.path.dirname(__file__)
 
 # Load codon dictionary
 CODON_DICT_PATH = os.path.join("/central/groups/shapirolab/idev/data/semper_mutate/packages/", 'codon_dict.pkl')
@@ -28,8 +34,85 @@ with open(CODON_LIST_PATH, 'rb') as file:
 if CODON_LIST == {}:
     raise ValueError("codon_list is empty")
 
+ROSETTA_RELAX_XML_PATH = os.path.join(BASE_DIR, 'vars', 'rosetta_relax_Frenz2020.xml')
+
+PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, 'parse_cart_ddg.py')
 
 NEB_EMAIL = "jkwon@caltch.edu"  # Replace with your email
+
+# Helper Functions
+def write_script(script_path, script_content):
+    with open(script_path, "w", newline="\n") as script_file:
+        script_file.write(script_content.strip() + "\n")
+    os.chmod(script_path, 0o755)  # Make it executable
+
+
+# Structure Preparation
+def convert_cif_to_pdb(input_cif_path, output_pdb_path):
+    """
+    Converts an mmCIF file to PDB format using Gemmi.
+
+    Args:
+        input_cif_path (str): Path to the input mmCIF file.
+        output_pdb_path (str): Path to save the output PDB file.
+    """
+    try:
+        # Read the mmCIF file
+        doc = gemmi.cif.read_file(input_cif_path)
+        block = doc.sole_block()
+
+        # Convert CIF to Gemmi structure
+        structure = gemmi.make_structure_from_block(block)
+
+        # Write the structure to a PDB file
+        structure.write_pdb(output_pdb_path)
+        print(f"Converted {input_cif_path} to {output_pdb_path}")
+    except Exception as e:
+        print(f"Error during conversion: {e}")
+
+def slurm_franz_relax(job_name_str, relax_out_dir, rosetta_bin, input_PDB_path, relax_xml_path=ROSETTA_RELAX_XML_PATH, num_cyc=200):
+    """Takes in a batch of"""
+
+    job_name=f"franz_relax_{job_name_str}"
+
+    slurm_script = textwrap.dedent(f"""\
+    #!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --time=2-00:00:00
+## /SBATCH -p general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+
+#SBATCH --output={relax_out_dir}/{job_name}_%j.out
+#SBATCH --error={relax_out_dir}/{job_name}_%j.err
+#SBATCH --mail-user=idev@caltech.edu
+
+
+source activate rosetta_cml  # Load any required modules
+
+cd {relax_out_dir}
+
+# Run the Rosetta command
+{rosetta_bin}/rosetta_scripts.default.linuxgccrelease \\
+            -s {input_PDB_path} \\
+            -parser:protocol {relax_xml_path} \\
+            -default_max_cycles {num_cyc} \\
+            -missing_density_to_jump \\
+            -ignore_zero_occupancy false \\
+            -fa_max_dis 9 \\
+            > {relax_out_dir}/{job_name_str}_franz_relax_log.log
+    """)
+    # Write the script to a file
+    slurm_script_path = os.path.join(relax_out_dir, f"{job_name}.sh")
+    with open(slurm_script_path, "w") as script_file:
+        script_file.write(slurm_script)
+
+    # Submit the SLURM job
+    subprocess.run(["sbatch", slurm_script_path])
+
+    return slurm_script_path
 
 
 class MuteMe():
@@ -37,7 +120,7 @@ class MuteMe():
     
     """
 
-    def __init__(self, user_seq):
+    def __init__(self, user_seq_id, user_seq, wrap_val=0):
             """
             Initializes the MuteMe object.
 
@@ -53,9 +136,35 @@ class MuteMe():
                 2. If input sequence contains "u" or "U"
 
             """
+            self.user_seq_id = user_seq_id
             self.seq_nt = user_seq.upper()
-            self.seq = Seq(user_seq).translate().upper()
+            aa_seq = Seq(user_seq).translate().upper()
+            if aa_seq.endswith("*"):
+                aa_seq = aa_seq[:-1]
+            self.seq = aa_seq
+
             self.met_pos = self.identify_met_fragments()
+
+            aa_fasta_path = f"{self.user_seq_id}.fasta"
+            self.aa_seq_path = aa_fasta_path
+
+            # build SeqRecord
+            record = SeqRecord(
+                Seq(str(self.seq)),    # ensure Seq object
+                id=self.user_seq_id,
+                description=""
+            )
+
+            # write FASTA
+            with open(self.aa_seq_path, "w") as out_handle:
+                if wrap_val == 0:
+                    # Unwrapped sequence
+                    out_handle.write(f">{record.id}\n{str(record.seq)}\n")
+                else:
+                    writer = FastaWriter(out_handle, wrap=wrap_val)
+                    writer.write_header()
+                    writer.write_record(record)
+
 
     def identify_met_fragments(self):
         """Function identifies methionine positions in an amino acid sequence and also yields the sequences
@@ -388,120 +497,6 @@ class MuteMe():
             
         return df
     
-    # def generate_deepmsa_sh(self, step_no, job_name, email, account, base_dir, input_dir, output_dir, conda):
-    #     # sbatch after dependency : job number - ask chat
-    #     if step_no == 1:
-    #         job_name=f"step_1{job_name}"
-    #         slurm_script = f"""\
-    #         #!/bin/bash
-
-    #         #SBATCH --time=1-00:00:00
-    #         #SBATCH --cpus-per-task=20
-    #         #SBATCH --nodes=1
-    #         #SBATCH --mem=16G
-    #         #SBATCH --gres=gpu:p100:1
-    #         #SBATCH --partition=gpu
-    #         #SBATCH -J {job_name}
-    #         #SBATCH --mail-user={email}
-    #         #SBATCH --account={account}
-
-    #         #SBATCH --mail-type=BEGIN
-    #         #SBATCH --mail-type=END
-    #         #SBATCH --mail-type=FAIL
-
-
-    #         ## /SBATCH -p general # partition (queue)
-    #         ## /SBATCH -o slurm.%N.%j.out # STDOUT
-    #         ## /SBATCH -e slurm.%N.%j.err # STDERR
-
-    #         # cd {base_dir} 
-
-    #         # use_anaconda3
-
-    #         # source anaconda3/bin/activate {conda}
-
-    #         python DeepMSA2_noIMG.py -i={input_dir} -o={output_dir}/{job_name} -run_type=sbatch
-    #         """
-
-    #     elif step_no == 2:
-    #         job_name=f"step_2{job_name}"
-    #         slurm_script = f"""\
-    #         #!/bin/bash
-
-    #         #SBATCH --time=1-00:00:00
-    #         #SBATCH --cpus-per-task=20
-    #         #SBATCH --nodes=1
-    #         #SBATCH --mem=16G
-    #         #SBATCH --gres=gpu:p100:1
-    #         #SBATCH --partition=gpu
-    #         #SBATCH -J {job_name}
-    #         #SBATCH --mail-user={email}
-    #         #SBATCH --account={account}
-
-    #         #SBATCH --mail-type=BEGIN
-    #         #SBATCH --mail-type=END
-    #         #SBATCH --mail-type=FAIL
-
-
-    #         ## /SBATCH -p general # partition (queue)
-    #         ## /SBATCH -o slurm.%N.%j.out # STDOUT
-    #         ## /SBATCH -e slurm.%N.%j.err # STDERR
-
-    #         cd {base_dir}
-
-    #         # use_anaconda3
-
-    #         # source anaconda3/bin/activate {conda}
-
-    #         python DeepMSA2_IMG.py -i={input_dir} -o={output_dir}/{job_name} -run_type=sbatch
-    #         """        
-
-    #     elif step_no == 3:
-    #         job_name=f"step_3{job_name}"
-    #         slurm_script = f"""\
-    #         #!/bin/bash
-
-    #         #SBATCH --time=1-00:00:00
-    #         #SBATCH --cpus-per-task=20
-    #         #SBATCH --nodes=1
-    #         #SBATCH --mem=16G
-    #         #SBATCH --gres=gpu:p100:1
-    #         #SBATCH --partition=gpu
-    #         #SBATCH -J {job_name}
-    #         #SBATCH --mail-user={email}
-    #         #SBATCH --account={account}
-
-    #         #SBATCH --mail-type=BEGIN
-    #         #SBATCH --mail-type=END
-    #         #SBATCH --mail-type=FAIL
-
-
-    #         ## /SBATCH -p general # partition (queue)
-    #         ## /SBATCH -o slurm.%N.%j.out # STDOUT
-    #         ## /SBATCH -e slurm.%N.%j.err # STDERR
-
-    #         # cd {base_dir}
-
-    #         # use_anaconda3
-
-    #         # source anaconda3/bin/activate {conda}
-
-    #         python MSA_selection.py -i={input_dir} -o={output_dir}/{job_name} -run_type=sbatch
-    #         """
-
-    #     slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
-    #     with open(slurm_script_path, "w") as script_file:
-    #         script_file.write(slurm_script)
-
-    #     subprocess.run(["sbatch", slurm_script_path])
-    #     # -- after okay
-    #     # all jobs submitted at the same time but later jobs don't start 
-    #     # until the previous jobs end
-
-    #     return slurm_script_path
-
-# fix step 2/3 sh files, think about the dependencies - have to depend on the jobs it submits
-# detailed notes for how i am installing this
     def generate_deepmsa_sh(self, job_name, email, slurm_account, base_dir, input_dir, output_dir, conda_env_name):
         # make one directory for all the files, no seperate step 1/2/3 directory
         os.makedirs(output_dir, exist_ok=True)
@@ -581,22 +576,6 @@ python {base_dir}/MSA_selection.py -i={input_dir} -o={output_dir}/{step_1_job_na
         write_script(step_2_script_path, step_2_script)
         write_script(step_3_script_path, step_3_script)
 
-        # # Submit Step 1 and capture its Job ID
-        # step_1_submit = subprocess.run(["sbatch", step_1_script_path], capture_output=True, text=True)
-        # step_1_job_id = step_1_submit.stdout.strip().split()[-1]  # Extracts job ID
-
-        # # Submit Step 2, dependent on Step 1
-        # step_2_submit = subprocess.run(["sbatch", f"--dependency=afterok:{step_1_job_id}", step_2_script_path], capture_output=True, text=True)
-        # step_2_job_id = step_2_submit.stdout.strip().split()[-1]  # Extracts job ID
-
-        # # Submit Step 3, dependent on Step 2
-        # step_3_submit = subprocess.run(["sbatch", f"--dependency=afterok:{step_2_job_id}", step_3_script_path], capture_output=True, text=True)
-        # step_3_job_id = step_3_submit.stdout.strip().split()[-1]  # Extracts job ID
-
-        # print(f"Submitted Step 1: Job ID {step_1_job_id}")
-        # print(f"Submitted Step 2: Job ID {step_2_job_id} (depends on Step 1)")
-        # print(f"Submitted Step 3: Job ID {step_3_job_id} (depends on Step 2)")
-
         return step_1_script_path, step_2_script_path, step_3_script_path
 
         
@@ -662,7 +641,7 @@ python {predict_script} \
 
         return slurm_script_path
     
-    def esmc_score(self, job_name, model, email, input_fasta_path, codon_dict, base_dir, predict_script, output_dir, output_filename, conda_base, conda):
+    def esmc_score(self, job_name, model, email, mask_option, input_fasta_path, codon_dict, base_dir, dms_input_path, predict_script, output_dir, output_filename, conda_base, conda):
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
@@ -691,15 +670,19 @@ source {conda_base}
 conda activate {conda}
 
 MODEL = {model}
+MASK_OPTION = {mask_option}
 BASE_DIR={base_dir}
 INPUT_FASTA={input_fasta_path}
+DSM_INPUT = {dms_input_path}
 CODON_DIC="{codon_dict}"
 
 export CUDA_VISIBLE_DEVICES=""
 python {predict_script} \
+    --mask-option $MASK_OPTION \
     --model_name $MODEL \
     --base-dir $BASE_DIR \
     --input-fasta-path $INPUT_FASTA \
+    --dms-input-path $DSM_INPUT \
     --codon-dict $CODON_DIC 
     """
 
