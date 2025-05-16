@@ -12,6 +12,8 @@ from Bio.SeqIO.FastaIO import FastaWriter
 
 import gemmi
 import textwrap
+import time
+
 
 BASE_DIR = os.path.dirname(__file__)
 
@@ -164,6 +166,8 @@ class MuteMe():
                     writer = FastaWriter(out_handle, wrap=wrap_val)
                     writer.write_header()
                     writer.write_record(record)
+            
+            
 
 
     def identify_met_fragments(self):
@@ -407,6 +411,7 @@ class MuteMe():
         
         mutations_list = []
         index_list = []
+        mutated_seq_list =[]
         
         for pos in mut_pos:
             for aa in AMINO_ACIDS:
@@ -414,15 +419,18 @@ class MuteMe():
                 mut_str = str(self.seq[pos]) + str(pos+1) + str(aa)
                 mutations_list.append(mut_str)
                 index_list.append(pos+1)
+
+                mutated_seq = self.seq[:pos] + aa + self.seq[pos+1:]
+                mutated_seq_list.append(mutated_seq)
                
 
-        dms_df = pd.DataFrame({'mutant' : mutations_list, "position_1_idx" : index_list})
+        dms_df = pd.DataFrame({'mutant' : mutations_list, "position_1_idx" : index_list, "mutated_sequence" : mutated_seq_list})
         
         # save only if string provided
         if save_path:
             dms_df.to_csv(save_path)
             
-        
+        self.dms_input = dms_df
         return dms_df
 
     def calculate_codons_frequency(self, combo):
@@ -669,11 +677,11 @@ set -x
 source {conda_base}
 conda activate {conda}
 
-MODEL = {model}
-MASK_OPTION = {mask_option}
+MODEL={model}
+MASK_OPTION={mask_option}
 BASE_DIR={base_dir}
 INPUT_FASTA={input_fasta_path}
-DSM_INPUT = {dms_input_path}
+DSM_INPUT={dms_input_path}
 CODON_DIC="{codon_dict}"
 
 export CUDA_VISIBLE_DEVICES=""
@@ -821,5 +829,205 @@ python {package_bin}/score.py \
         subprocess.run(["sbatch", slurm_script_path])
 
         return slurm_script_path
-                    
-                    
+    
+    def slurm_tranception_scoring(job_name_str, tranception_dir, model_checkpoint, target_seq, dms_dir, dms_filename, msa_dir, msa_filename, msa_weights_dir, msa_weights_filename, msa_start, msa_end, out_dir):
+        job_name=f"tranception_scoring_{job_name_str}"
+        script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
+        slurm_script = f"""\
+#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --time=2-00:00:00
+## /SBATCH -p general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=100G
+
+#SBATCH --output={out_dir}/{job_name}_%j.out
+#SBATCH --error={out_dir}/{job_name}_%j.err
+#SBATCH --mail-user=idev@caltech.edu
+
+#cd {tranception_dir}
+source activate tranception_env  # Load any required modules
+
+python3 {script_score_tranception} \
+                --checkpoint {model_checkpoint} \
+                --target_seq {target_seq} \
+                --DMS_data_folder {dms_dir} \
+                --DMS_file_name {dms_filename} \
+                --MSA_folder {msa_dir} \
+                --MSA_filename {msa_filename} \
+                --MSA_weights_folder {msa_weights_dir} \
+                --MSA_weight_file_name {msa_weights_filename} \
+                --MSA_start {msa_start} \
+                --MSA_end {msa_end} \
+                --inference_time_retrieval \
+                --output_scores_folder {out_dir}
+
+                
+
+
+    """
+        # Write the script to a file
+        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+
+    def slurm_tranception_scoring_autoregressive(job_name_str, tranception_dir, model_checkpoint, target_seq, dms_dir, dms_filename, out_dir):
+        job_name=f"tranception_scoring_{job_name_str}"
+        script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
+        slurm_script = f"""\
+#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --time=2-00:00:00
+## /SBATCH -p general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=100G
+
+#SBATCH --output={out_dir}/{job_name}_%j.out
+#SBATCH --error={out_dir}/{job_name}_%j.err
+#SBATCH --mail-user=idev@caltech.edu
+
+#cd {tranception_dir}
+source activate tranception_env  # Load any required modules
+
+python3 {script_score_tranception} \
+                --checkpoint {model_checkpoint} \
+                --target_seq {target_seq} \
+                --DMS_data_folder {dms_dir} \
+                --DMS_file_name {dms_filename} \
+                --output_scores_folder {out_dir}
+
+                
+    """
+        # Write the script to a file
+        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+    
+    def run_transception_score(self,
+                            job_name,
+                            predict_script,
+                            base_dir,
+                            input_fasta_path,
+                            dms_input_path,
+                            msa_list,
+                            codon_dict,
+                            tranception_dir,
+                            dms_dir,
+                            dms_filename,
+                            msa_dir,
+                            model_checkpoint,
+                            email,
+                            conda_base,
+                            conda_env):
+        """
+        Generate and submit a SLURM job to run the Transception prediction pipeline
+        (with the extended argparse interface).
+        """
+        # ensure output dirs exist
+        os.makedirs(base_dir, exist_ok=True)
+        stdout_log = os.path.join(base_dir, f"{job_name}.out")
+        stderr_log = os.path.join(base_dir, f"{job_name}.err")
+
+        slurm_script = f"""#!/bin/bash
+#SBATCH --time=2-00:00:00
+#SBATCH --cpus-per-task=26
+#SBATCH --nodes=1
+#SBATCH --mem=100G
+#SBATCH -J {job_name}
+#SBATCH --mail-user={email}
+#SBATCH --mail-type=BEGIN,END,FAIL
+#SBATCH -o {stdout_log}
+#SBATCH -e {stderr_log}
+
+echo "+++ STARTING job $SLURM_JOB_ID at $(date) on $(hostname) +++"
+set -x
+
+# initialize conda
+source {conda_base}
+conda activate {conda_env}
+
+BASE_DIR={base_dir}
+INPUT_FASTA={input_fasta_path}
+DSM_INPUT={dms_input_path}
+CODON_DIC="{codon_dict}"
+INPUT_MSA_PATH={msa_list}
+TRANCEPTION_DIR={tranception_dir}
+DMS_DIR={dms_dir}
+DMS_FILENAME={dms_filename}
+MSA_DIR={msa_dir}
+MODEL_CHECKPOINT={model_checkpoint}
+
+export CUDA_VISIBLE_DEVICES=""
+python {predict_script} \
+    --base-dir $BASE_DIR \
+    --input-fasta-path $INPUT_FASTA \
+    --dms-input-path $DSM_INPUT \
+    --codon-dict $CODON_DIC \
+    --input-msa-path $INPUT_MSA_PATH \
+    --tranception-dir $TRANCEPTION_DIR \
+    --dms-dir $DMS_DIR \
+    --dms-filename $DMS_FILENAME \
+    --msa-dir $MSA_DIR \
+    --model-checkpoint $MODEL_CHECKPOINT 
+    """
+
+        script_path = os.path.join(base_dir, f"{job_name}.sh")
+        with open(script_path, 'w', newline='\n') as f:
+            f.write(slurm_script)
+        os.chmod(script_path, 0o755)
+        subprocess.run(["sbatch", script_path], check=True)
+        return script_path
+
+
+    def slurm_progen_2_likelihood(job_name_str, model, context, progen_dir, out_dir):
+        job_name=f"progen2_{job_name_str}"
+        progen2_likelihood_py = os.path.join(progen_dir, "likelihood.py")
+        slurm_script = f"""\
+    #!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --time=2-00:00:00
+## /SBATCH -p general
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=16G
+
+#SBATCH --output={out_dir}/{job_name}_%j.out
+##SBATCH --error={out_dir}/{job_name}_%j.err
+#SBATCH --mail-user=idev@caltech.edu
+
+cd {progen_dir}
+source activate progen_env  # Load any required modules
+
+
+
+python3 {progen2_likelihood_py} --model {model} --context "1{context}2" 
+
+
+    """
+        # Write the script to a file
+        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+
+
+                        
