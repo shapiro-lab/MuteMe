@@ -993,11 +993,11 @@ python {predict_script} \
         return script_path
 
 
-    def slurm_progen_2_likelihood(job_name_str, model, context, progen_dir, out_dir):
+    def slurm_progen_2_likelihood(job_name_str, email, conda_base, model, context, progen_dir, out_dir):
         job_name=f"progen2_{job_name_str}"
         progen2_likelihood_py = os.path.join(progen_dir, "likelihood.py")
         slurm_script = f"""\
-    #!/bin/bash
+#!/bin/bash
 #SBATCH --job-name={job_name}
 #SBATCH --time=2-00:00:00
 ## /SBATCH -p general
@@ -1008,10 +1008,10 @@ python {predict_script} \
 
 #SBATCH --output={out_dir}/{job_name}_%j.out
 ##SBATCH --error={out_dir}/{job_name}_%j.err
-#SBATCH --mail-user=idev@caltech.edu
+#SBATCH --mail-user={email}
 
-cd {progen_dir}
-source activate progen_env  # Load any required modules
+source {conda_base}
+conda activate progen_env
 
 
 
@@ -1028,6 +1028,76 @@ python3 {progen2_likelihood_py} --model {model} --context "1{context}2"
         subprocess.run(["sbatch", slurm_script_path])
 
         return slurm_script_path
+    
+    def run_progen_score(self,
+                            job_name,
+                            predict_script,
+                            base_dir,
+                            input_fasta_path,
+                            dms_input_path,
+                            out_dir,
+                            progen_dir,
+                            model_name,
+                            email,
+                            conda_base,
+                            conda_env):
+        """
+        Generate and submit a SLURM job to run the Transception prediction pipeline
+        (with the extended argparse interface).
+        """
+        # ensure output dirs exist
+        os.makedirs(base_dir, exist_ok=True)
+        stdout_log = os.path.join(base_dir, f"{job_name}.out")
+        stderr_log = os.path.join(base_dir, f"{job_name}.err")
+
+        slurm_script = f"""\
+#!/bin/bash
+#SBATCH --time=2-00:00:00
+#SBATCH --cpus-per-task=26
+#SBATCH --nodes=1
+#SBATCH --mem=100G
+#SBATCH -J {job_name}
+#SBATCH --mail-user={email}
+#SBATCH --mail-type=BEGIN,END,FAIL
+#SBATCH -o {stdout_log}
+#SBATCH -e {stderr_log}
+
+echo "+++ STARTING job $SLURM_JOB_ID at $(date) on $(hostname) +++"
+set -x
+
+# initialize conda
+source {conda_base}
+conda activate {conda_env}
+
+BASE_DIR={base_dir}
+INPUT_FASTA={input_fasta_path}
+DSM_INPUT={dms_input_path}
+OUT_DIR={out_dir}
+PROGEN_DIR={progen_dir}
+MODEL_NAME={model_name}
+EMAIL={email}
+CONDA_BASE={conda_base}
+
+
+export CUDA_VISIBLE_DEVICES=""
+python {predict_script} \
+    --base-dir $BASE_DIR \
+    --input-fasta-path $INPUT_FASTA \
+    --dms-input-path $DSM_INPUT \
+    --out-dir $OUT_DIR \
+    --progen-dir $PROGEN_DIR \
+    --model-name $MODEL_NAME \
+    --email $EMAIL \
+    --conda-base $CONDA_BASE \
+    """
+
+        script_path = os.path.join(base_dir, f"{job_name}.sh")
+        with open(script_path, 'w', newline='\n') as f:
+            f.write(slurm_script)
+        os.chmod(script_path, 0o755)
+        subprocess.run(["sbatch", script_path], check=True)
+        return script_path
+
 
 
                         
