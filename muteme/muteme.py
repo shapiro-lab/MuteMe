@@ -12,7 +12,7 @@ from Bio.SeqIO.FastaIO import FastaWriter
 
 import gemmi
 import textwrap
-import time
+# import time
 
 
 BASE_DIR = os.path.dirname(__file__)
@@ -39,8 +39,6 @@ if CODON_LIST == {}:
 ROSETTA_RELAX_XML_PATH = os.path.join(BASE_DIR, 'vars', 'rosetta_relax_Frenz2020.xml')
 
 PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, 'parse_cart_ddg.py')
-
-NEB_EMAIL = "jkwon@caltch.edu"  # Replace with your email
 
 # Helper Functions
 def write_script(script_path, script_content):
@@ -760,18 +758,6 @@ singularity exec --nv --bind {input_dir}:/workspace/input {input_dir}proteinmpnn
 
         return slurm_script_path
     
-    
-    
-    def run_slurm_protein_mpnnddg(input_dirs, relaxed_PDB_path_list, job_name_str, email, input_dir, model_type, output_file, conda):
-        for input_dir, input_pdb in zip(input_dirs, relaxed_PDB_path_list):
-            slurm_protein_mpnnddg_singularity(job_name_str=job_name_str,
-                                        email=email,
-                                        input_dir = input_dir, 
-                                        model_type = model_type, 
-                                        input_PDB_path = input_pdb,
-                                        output_file = output_file,
-                                        conda=conda)
-    
 
     def slurm_ligand_mpnn(job_name_str, outdir, package_bin, model_type,model_path, input_PDB_path, no_batches=10):
         """Takes in a batch of"""
@@ -1097,6 +1083,125 @@ python {predict_script} \
         os.chmod(script_path, 0o755)
         subprocess.run(["sbatch", script_path], check=True)
         return script_path
+    
+    def slurm_esm_msa_1b_scoring(job_name_str, out_dir, email, scoring_script, model, sequence, dms_input, mut_col, dms_output, strategy, msa_path, conda_base, conda_env, msa_int=1024, offset=1):
+        job_name=f"esm_msa_1b_{job_name_str}"
+        slurm_script = f"""\
+#!/bin/bash
+#SBATCH --time=2:00:00
+#SBATCH --cpus-per-task=20
+#SBATCH --nodes=1
+#SBATCH --mem=100G
+##SBATCH --gres=gpu:p100:1
+##SBATCH --partition=gpu
+#SBATCH -J "esm_msa_1b"
+#SBATCH --mail-user={email}
+#SBATCH --account=shapirolab
+
+#SBATCH --output={out_dir}/{job_name}_%j.out
+#SBATCH --error={out_dir}/{job_name}_%j.err
+
+source {conda_base}
+conda activate {conda_env}
+
+python {scoring_script} \
+    --model-location {model} \
+    --sequence  {sequence} \
+    --dms-input {dms_input} \
+    --mutation-col {mut_col} \
+    --dms-output {dms_output} \
+    --offset-idx {offset} \
+    --scoring-strategy {strategy} \
+    --msa-path {msa_path} \
+    --msa-samples {msa_int}
+    """
+        # Write the script to a file
+        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path, dms_output
+
+    def run_esm1b(self,
+                   job_name,
+                   script_path,
+                   base_dir,
+                   input_fasta_path,
+                   dms_input_path,
+                   out_dir,
+                   model_name,
+                   file_paths_list,
+                   mask_opt,
+                   email,
+                   conda_base,
+                   conda_env):
+        # ensure output dirs exist
+        os.makedirs(base_dir, exist_ok=True)
+        stdout_log = os.path.join(base_dir, f"{job_name}.out")
+        stderr_log = os.path.join(base_dir, f"{job_name}.err")
+        if isinstance(file_paths_list, (list, tuple)):
+            files_arg = ",".join(file_paths_list)
+        else:
+            files_arg = str(file_paths_list)
+
+        slurm_script = f"""\
+#!/bin/bash
+#SBATCH --time=2-00:00:00
+#SBATCH --cpus-per-task=26
+#SBATCH --nodes=1
+#SBATCH --mem=100G
+#SBATCH -J {job_name}
+#SBATCH --mail-user={email}
+#SBATCH --mail-type=BEGIN,END,FAIL
+#SBATCH -o {stdout_log}
+#SBATCH -e {stderr_log}
+
+echo "+++ STARTING job $SLURM_JOB_ID at $(date) on $(hostname) +++"
+set -x
+
+# Initialize conda
+source {conda_base}
+conda activate {conda_env}
+
+BASE_DIR={base_dir}
+INPUT_FASTA={input_fasta_path}
+DMS_INPUT={dms_input_path}
+OUT_DIR={out_dir}
+SCRIPT_PATH={script_path}
+MODEL_NAME={model_name}
+FILES_LIST="{files_arg}"
+MASK_OPT={mask_opt}
+EMAIL={email}
+CONDA_BASE={conda_base}
+CONDA_ENV={conda_env}
+
+# If you do not intend to use a GPU, disable CUDA:
+export CUDA_VISIBLE_DEVICES=""
+
+python {script_path} \
+    --base-dir $BASE_DIR \
+    --input-fasta-path $INPUT_FASTA \
+    --dms-input-path $DMS_INPUT \
+    --out-dir $OUT_DIR \
+    --script-path $SCRIPT_PATH \
+    --model-name $MODEL_NAME \
+    --file-paths-list "$FILES_LIST" \
+    --mask-opt $MASK_OPT \
+    --email $EMAIL \
+    --conda-base $CONDA_BASE \
+    --conda-env $CONDA_ENV
+"""
+        script_path = os.path.join(base_dir, f"{job_name}.sh")
+        with open(script_path, 'w', newline='\n') as f:
+            f.write(slurm_script)
+        os.chmod(script_path, 0o755)
+        subprocess.run(["sbatch", script_path], check=True)
+        return script_path
+
+
 
 
 
