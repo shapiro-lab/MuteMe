@@ -1,0 +1,6 @@
+usage: esm1b.py [-h] --base-dir BASE_DIR --input-fasta-path INPUT_FASTA_PATH
+                --dms-input-path DMS_INPUT_PATH --out-dir OUT_DIR
+                --script-path SCRIPT_PATH --model-name MODEL_NAME
+                --file-paths-list FILE_PATHS_LIST --mask-opt MASK_OPT --email
+                EMAIL --conda-base CONDA_BASE --conda-env CONDA_ENV
+esm1b.py: error: the following arguments are required: --base-dir, --input-fasta-path, --out-dir, --script-path, --model-name, --file-paths-list, --mask-opt, --email, --conda-base, --conda-env

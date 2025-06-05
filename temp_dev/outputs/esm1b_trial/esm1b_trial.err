@@ -1,0 +1,101 @@
++ source /resnick/groups/shapirolab/jkwon/installs/miniconda3/etc/profile.d/conda.sh
+++ export CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
+++ CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
+++ '[' -z x ']'
++ conda activate esmfold_new
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate esmfold_new
++ '[' -n '' ']'
++ local ask_conda
+++ PS1=
+++ __conda_exe shell.posix activate esmfold_new
+++ /resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda shell.posix activate esmfold_new
++ ask_conda='PS1='\''(esmfold_new) '\''
+export PATH='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-848b80aeb52026648a8ff9f7c45a9b0a80641e2e/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin'\''
+export CONDA_PREFIX='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''esmfold_new'\''
+export CONDA_PROMPT_MODIFIER='\''(esmfold_new) '\''
+export CONDA_PREFIX_2='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env'\''
+export CONDA_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python'\''
+. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/etc/conda/activate.d/libxml2_activate.sh"'
++ eval 'PS1='\''(esmfold_new) '\''
+export PATH='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-848b80aeb52026648a8ff9f7c45a9b0a80641e2e/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin'\''
+export CONDA_PREFIX='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''esmfold_new'\''
+export CONDA_PROMPT_MODIFIER='\''(esmfold_new) '\''
+export CONDA_PREFIX_2='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env'\''
+export CONDA_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python'\''
+. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/etc/conda/activate.d/libxml2_activate.sh"'
+++ PS1='(esmfold_new) '
+++ export PATH=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-848b80aeb52026648a8ff9f7c45a9b0a80641e2e/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin
+++ PATH=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-848b80aeb52026648a8ff9f7c45a9b0a80641e2e/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin
+++ export CONDA_PREFIX=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new
+++ CONDA_PREFIX=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new
+++ export CONDA_SHLVL=3
+++ CONDA_SHLVL=3
+++ export CONDA_DEFAULT_ENV=esmfold_new
+++ CONDA_DEFAULT_ENV=esmfold_new
+++ export 'CONDA_PROMPT_MODIFIER=(esmfold_new) '
+++ CONDA_PROMPT_MODIFIER='(esmfold_new) '
+++ export CONDA_PREFIX_2=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env
+++ CONDA_PREFIX_2=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esm-env
+++ export CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
+++ CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
+++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/etc/conda/activate.d/libxml2_activate.sh
++++ test -n ''
++++ xml_catalog_files_libxml2=
++++ XML_CATALOG_FILES=
++++ conda_catalog_files=
++++ ifs_libxml2=' 	
+'
++++ IFS=' '
++++ rem=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new
++++ for pre in ${rem}
++++ test '' = /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new
++++ conda_catalog_files=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new
++++ rem=
++++ IFS=' 	
+'
++++ conda_catalog_files='file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/etc/xml/catalog file:///etc/xml/catalog'
++++ export 'XML_CATALOG_FILES=file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/etc/xml/catalog file:///etc/xml/catalog'
++++ XML_CATALOG_FILES='file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_new/etc/xml/catalog file:///etc/xml/catalog'
++++ unset conda_catalog_files ifs_libxml2 rem
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ BASE_DIR=/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/outputs/esm1b_trial
++ INPUT_FASTA=/resnick/groups/shapirolab/jkwon/MuteMe/tests/data/P27652_renilla_luc_aa.fa
++ DMS_INPUT=/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/outputs/esm1b_trial/esm_1b_rluc_dms_input.csv
++ OUT_DIR=/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/outputs/esm1b_trial
++ SCRIPT_PATH=/resnick/groups/shapirolab/jkwon/MuteMe/muteme/esm1b/esm1b.py
++ MODEL_NAME=esm_msa1b_t12_100M_UR50S
++ FILES_LIST=/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/inputs/esm1b_inputs/colabfold_uniref_diverse_1024.a3m,/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/inputs/esm1b_inputs/dMSA_diverse_1024.a3m
++ MASK_OPT=full
++ EMAIL=jkwon@caltech.edu
++ CONDA_BASE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/etc/profile.d/conda.sh
++ CONDA_ENV=esmfold_new
++ export CUDA_VISIBLE_DEVICES=
++ CUDA_VISIBLE_DEVICES=
++ python /resnick/groups/shapirolab/jkwon/MuteMe/muteme/esm1b/esm1b.py --base-dir /resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/outputs/esm1b_trial --input-fasta-path /resnick/groups/shapirolab/jkwon/MuteMe/tests/data/P27652_renilla_luc_aa.fa --dms-input-path /resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/outputs/esm1b_trial/esm_1b_rluc_dms_input.csv --out-dir /resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/outputs/esm1b_trial --script-path /resnick/groups/shapirolab/jkwon/MuteMe/muteme/esm1b/esm1b.py --model-name esm_msa1b_t12_100M_UR50S --file-paths-list /resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/inputs/esm1b_inputs/colabfold_uniref_diverse_1024.a3m,/resnick/groups/shapirolab/jkwon/MuteMe/temp_dev/inputs/esm1b_inputs/dMSA_diverse_1024.a3m --mask-opt full --email jkwon@caltech.edu --conda-base /resnick/groups/shapirolab/jkwon/installs/miniconda3/etc/profile.d/conda.sh --conda-env esmfold_new
