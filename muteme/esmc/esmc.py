@@ -57,11 +57,6 @@ Outputs will be written to <basename>_aa.fasta and <basename>_dms_input.csv insi
         help="Path for the dms input"
     )
     p.add_argument(
-        "--codon-dict",
-        required=True,
-        help="Path to codon_dict.pkl"
-    )
-    p.add_argument(
         "--model_name",
         default="esmc_600m",
         help="Name of the ESMC model to load (e.g. esmc_600m, esmc_60m)"
