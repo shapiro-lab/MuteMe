@@ -16,12 +16,12 @@ sys.path.append(os.path.abspath(muteme_path))
 from muteme import MuteMe
 
 def main():
-    p = argparse.ArgumentParser(description="Progen step 2 Script")
+    p = argparse.ArgumentParser(description="Run MuteMe with ESM-1b model for DMS analysis.")
     p.add_argument(
         "--base-dir",
         required=True,
         help="Directory named <basename> containing <basename>.fasta. \
-Outputs will be written to <basename>_aa.fasta and <basename>_dms_input.csv inside this dir."
+        Outputs will be written to <basename>_aa.fasta and <basename>_dms_input.csv inside this dir."
     )
     p.add_argument(
         "--input-fasta-path",

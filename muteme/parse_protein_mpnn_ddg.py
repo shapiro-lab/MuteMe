@@ -1,6 +1,11 @@
 import pandas as pd
 import numpy as np
 import argparse
+import torch
+
+def log_softmax_group(x):
+    tensor = torch.tensor(x.values, dtype=torch.float32)
+    return torch.nn.functional.log_softmax(tensor, dim=0).numpy()
 
 
 def process_protein_mpnn_ddg(input_file, output_file, positions, score_title="protein_mpnn"):
@@ -9,10 +14,17 @@ def process_protein_mpnn_ddg(input_file, output_file, positions, score_title="pr
     df = df[df["pos"].isin(positions)]
     df["mutant"] = df.apply(lambda row: "".join([row["pre"], str(row["pos"]), row["post"]]), axis=1)
 
-    df = df[["mutant", "logit_difference", "logit_difference_ddg"]]
+    df["position"] = df["mutant"].str.extract(r"[\w]{1}(\d+)[\w]{1}")[0].astype(int)
+    df = df[["mutant", "position", "logit_difference", "logit_difference_ddg"]]
     df = df.rename(columns={"logit_difference":f"{score_title}_logit_difference", "logit_difference_ddg":f"{score_title}_logit_difference_ddg"})
 
-    df.to_csv(output_file, index=False)
+    df['exp_log'] = np.exp(df[f"{score_title}_logit_difference"])
+    df[f"{score_title}_logp"] = df.groupby('position')['exp_log'].transform(log_softmax_group)
+
+    df['exp_log_ddg'] = np.exp(df[f"{score_title}_logit_difference_ddg"])
+    df[f"{score_title}_ddg_logp"] = df.groupby('position')['exp_log_ddg'].transform(log_softmax_group)
+
+    df.drop(columns=["exp_log", "exp_log_ddg", "position"]).to_csv(output_file, index=False)
     return 
 
 

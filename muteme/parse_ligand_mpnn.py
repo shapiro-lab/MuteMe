@@ -42,7 +42,9 @@ def process_ligandmpnn(input_file, output_file, positions, protein_seq, score_ti
                 continue
             line_item =pd.DataFrame({"mutant":[mut_id], score_title:[prob]})
             df = pd.concat([df, line_item], ignore_index = True)
-    df.to_csv(output_file)
+    
+    df[f"{score_title}_logp"] = np.log(df[score_title])
+    df.to_csv(output_file, index=False)
     return df
 
 

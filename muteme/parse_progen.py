@@ -3,6 +3,8 @@ import re
 import pandas as pd
 import os
 import argparse
+import torch
+import numpy as np
 
 def marginal_calculation(df, mutant_col, value_cols=[]):
     df = df.copy()
@@ -49,8 +51,19 @@ def process_progen(model_outputs_dir, output_path):
     progen_norm_df = marginal_calculation(df=progen2_df,
                      mutant_col="mutant",
                      value_cols=["progen2_ll_mean", "progen2_ll_sum"])
-    
+
+    # Assume progen_norm_df is your DataFrame
+    progen_norm_df['position'] = progen_norm_df['mutant'].str.extract(r'[\w]{1}(\d+)[\w]{1}')[0].astype(int)
+
+    def log_softmax_group(x):
+        tensor = torch.tensor(x.values, dtype=torch.float32)
+        return torch.nn.functional.log_softmax(tensor, dim=0).numpy()
+
+    progen_norm_df["progen2_ll_mean_logp"] = progen_norm_df.groupby('position')['progen2_ll_mean'].transform(log_softmax_group)
+
     progen_norm_df.to_csv(output_path, index=False)
+
+    return output_path
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Calculate progen scores.")

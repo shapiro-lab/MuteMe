@@ -13,17 +13,31 @@ from parse_ligand_mpnn import process_ligandmpnn, read_score_pt, ligandmpnn_dict
 from parse_protein_mpnn_ddg import process_protein_mpnn_ddg
 from parse_progen import process_progen, marginal_calculation
 import warnings
-
+from vars.global_vars import AMINO_ACIDS
 import torch
+
 import pandas as pd
 import numpy as np
 
 import gemmi
 import textwrap
-import time
+
+from collections import Counter
+
+from Bio import AlignIO, SeqIO
 
 
 BASE_DIR = os.path.dirname(__file__)
+
+ESMC_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esmc', 'esmc.py')
+
+ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, "esm1b", 'predict_full_mask_gpu.py')
+
+ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, "esm1b", 'predict_single_mutant_gpu.py')
+
+TRANCEPTION_FORMAT_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'tranception_format_msa.py')
+
+GLM2_EMBEDDINGS_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'glm2', 'glm2_embeddings.py')
 
 # A list of canonical start codons.
 # Note: Future versions may include non-canonical start codons and will be appended to this list.
@@ -35,8 +49,6 @@ CODON_DICT_PATH = os.path.join("/central/groups/shapirolab/idev/data/semper_muta
 with open(CODON_DICT_PATH, 'rb') as file:
     CODON_DICT = pickle.load(file)
 
-# CHECK THE CODON DICT IS IN ORDER OF INCREASING USAGE TO DECREASING FOR CODONS IN EACH AMINO ACID CATEGORY.
-AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
 # Load codon list
 CODON_LIST_PATH = os.path.join("/central/groups/shapirolab/idev/data/semper_mutate/packages/", 'codon_list.pkl')
 if not os.path.exists(CODON_LIST_PATH):
@@ -59,6 +71,10 @@ def write_script(script_path, script_content):
     with open(script_path, "w", newline="\n") as script_file:
         script_file.write(script_content.strip() + "\n")
     os.chmod(script_path, 0o755)  # Make it executable
+
+def log_softmax_group(x):
+    tensor = torch.tensor(x.values, dtype=torch.float32)
+    return torch.nn.functional.log_softmax(tensor, dim=0).numpy()
 
 
 # Structure Preparation
@@ -129,6 +145,111 @@ def slurm_franz_relax(job_name_str, relax_out_dir, rosetta_bin, input_PDB_path, 
     return slurm_script_path
 
 
+def create_msa_log_prob_df(alignment_path, character_set=AMINO_ACIDS):
+
+    """Create a log probability DataFrame from a multiple sequence alignment (MSA). 
+    The MSA is expected to be in a format readable by Biopython's AlignIO.
+    Parameters:
+    -----------
+    alignment_path : str
+        Path to the MSA file.
+    character_set : list
+        List of characters (e.g., amino acids) to consider in the MSA.
+    Returns:
+    --------
+    pd.DataFrame
+        DataFrame with characters as rows and columns representing positions in the MSA.
+    """
+    alignment = AlignIO.read(alignment_path, "fasta")  # adjust format as needed
+
+    # Get all unique non-gap characters
+    all_seqs = [list(str(record.seq)) for record in alignment]
+
+    msa_array = np.array(all_seqs)
+
+    column_counts = [Counter(msa_array[:, i]) for i in range(msa_array.shape[1])]
+
+    counts_array= np.array((len(character_set), msa_array.shape[1]))
+
+    counts_list = []
+    for i, col_count in enumerate(column_counts):
+        df_count_dict = {}
+        for aa in character_set:
+            try:
+                df_count_dict[aa] = dict(col_count)[aa]
+            except KeyError:
+                df_count_dict[aa] = 0
+            
+        counts_list.append(df_count_dict)
+    counts_df = pd.DataFrame(counts_list).T
+    normalized_df = counts_df.div(counts_df.sum(), axis=1).replace(0, 1e-10)
+    log_normalized_df = np.log(normalized_df)
+
+    return log_normalized_df
+
+ 
+def calc_total_jsd(log_probs_df1, log_probs_df2):
+    """
+    Calculate the total Jensen–Shannon divergence (JSD) between two log probability matrices using vectorized operations.
+    Each input DataFrame is expected to have shape (20, L) where each column represents
+    a probability distribution (stored as log probabilities) over the 20 canonical amino acids.
+    The function computes the Jensen–Shannon divergence for all columns simultaneously using
+    vectorized operations for better performance.
+    
+    Parameters:
+    -----------
+    log_probs_df1: pd.DataFrame
+        Log probability matrix for distribution P (shape: 20 x L).
+    log_probs_df2: pd.DataFrame
+        Log probability matrix for distribution Q (shape: 20 x L).
+
+    Returns:
+    --------
+    float: Total Jensen–Shannon divergence summed over all columns.
+    """
+    # Convert DataFrames to numpy arrays
+    log_probs1 = log_probs_df1.to_numpy()  # shape (20, L)
+    log_probs2 = log_probs_df2.to_numpy()  # shape (20, L)
+    # Convert log probabilities to probabilities and normalize in one step
+    # Using log-sum-exp trick for numerical stability
+    max_log_probs1 = np.max(log_probs1, axis=0, keepdims=True)
+    max_log_probs2 = np.max(log_probs2, axis=0, keepdims=True)
+    P = np.exp(log_probs1 - max_log_probs1)
+    Q = np.exp(log_probs2 - max_log_probs2)
+    # Normalize each distribution
+    P = P / np.sum(P, axis=0, keepdims=True)
+    Q = Q / np.sum(Q, axis=0, keepdims=True)
+    # Compute M = (P + Q) / 2 for all columns at once
+    M = 0.5 * (P + Q)
+    # Compute KL divergence for P||M and Q||M for all columns simultaneously
+    # Using log probabilities for better numerical stability
+    log_P = np.log(P + 1e-12)
+    log_Q = np.log(Q + 1e-12)
+    log_M = np.log(M + 1e-12)
+    # Compute KL(P||M) and KL(Q||M) for all columns
+    kl_pm = np.sum(P * (log_P - log_M), axis=0)
+    kl_qm = np.sum(Q * (log_Q - log_M), axis=0)
+    # Compute JSD = 0.5 * (KL(P||M) + KL(Q||M)) for all columns
+    jsd = 0.5 * (kl_pm + kl_qm)
+    # Sum over all columns
+    print(log_probs_df1.columns)
+    plt.bar(log_probs_df1.columns, jsd)
+    plt.xticks(log_probs_df1.columns, rotation=90)
+
+    return float(np.sum(jsd)), jsd
+
+def get_mutation_string(wt_seq, mut_seq):
+    if len(wt_seq) != len(mut_seq):
+        raise ValueError("Sequences must be the same length for substitution-based mutations.")
+    
+    mutations = []
+    for i, (wt_aa, mut_aa) in enumerate(zip(wt_seq, mut_seq)):
+        if wt_aa != mut_aa:
+            mutations.append(f"{wt_aa}{i+1}{mut_aa}")  # +1 for 1-based indexing
+
+    return ",".join(mutations) if mutations else "WT"
+
+
 
 class MuteMe():
     """Class object 
@@ -151,14 +272,13 @@ class MuteMe():
                 2. If input sequence contains "u" or "U"
 
             """
-            self.user_seq_id = user_seq_id
+            self.user_seq_id = user_seq_id.replace(" ", "_").replace("\n", "_").replace("\t", "_")
             self.seq_nt = user_seq.upper()
             aa_seq = Seq(user_seq).translate().upper()
             if aa_seq.endswith("*"):
                 aa_seq = aa_seq[:-1]
             self.seq = aa_seq
 
-            self.mut_pos = None
 
             aa_fasta_path = f"{self.user_seq_id}.fasta"
             self.aa_seq_path = aa_fasta_path
@@ -262,8 +382,10 @@ class MuteMe():
         # save only if string provided
         if save_path:
             dms_df.to_csv(save_path)
+            self.dms_input_path = save_path
             
         self.dms_input = dms_df
+        self.mut_pos = mut_pos
         return dms_df
     
     def generate_deepmsa_sh(self, job_name, email, slurm_account, base_dir, input_dir, output_dir, conda_env_name):
@@ -508,23 +630,15 @@ class MuteMe():
     #SBATCH --mail-user=idev@caltech.edu
 
 
-    source activate rosetta_cml  # Load any required modules
+    source activate muteme_env  # Load any required modules
 
-    for score_file in {ddg_files_dir}/*.ddg; do
-        # Get the base name of the file (without directory and extension)
-        base_name=$(basename "${{score_file}}" .ddg)
-
-        # Define the output file path
-        output_file={ddg_files_dir}/${{base_name}}_ddg_calc.txt
-
-        # Run the Python script
-        echo "Processing $score_file..."
-
-        python {PARSE_CARTDDG_PATH} "${{score_file}}" "${{output_file}}" {self.seq}
-    done
-
-    cat {ddg_files_dir}/*calc.txt > {output_path}
-
+    python {PARSE_CARTDDG_PATH} --ddg_files_dir "{ddg_files_dir}" \\
+                                --wt_aa_seq "{self.seq}" \\
+                                --output_file "{output_path}" \\
+                                --name_col 2 \\
+                                --total_col 3 \\
+                                
+    
     """)
         # Write the script to a file
         slurm_script_path = os.path.join(ddg_files_dir, f"{job_name}.sh")
@@ -536,12 +650,11 @@ class MuteMe():
 
         return slurm_script_path
     
-    def esmc_score(self, job_name, conda_env, model, mask_option, input_fasta_path, codon_dict, base_dir, dms_input_path, predict_script, output_dir, output_filename, ):
+    def slurm_esmc(self, job_name, conda_env, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT):
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
-        error_log = os.path.join(output_dir, f"{job_name}_script_error.log")
-        output_path = os.path.join(output_dir, output_filename)
+
         # Properly formatted SLURM script
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
@@ -555,28 +668,20 @@ class MuteMe():
         #SBATCH --mail-type=END
         #SBATCH --mail-type=FAIL
 
-        # /SBATCH -p general # partition (queue)
-        # /SBATCH -o {stdout_log} # STDOUT
-        # /SBATCH -e {stderr_log} # STDERR
+        #SBATCH --output {stdout_log} # STDOUT
+        #SBATCH --error={stderr_log} # STDERR
 
         set -x
 
         source activate {conda_env}
 
-        MODEL={model}
-        MASK_OPTION={mask_option}
-        BASE_DIR={base_dir}
-        INPUT_FASTA={input_fasta_path}
-        DSM_INPUT={dms_input_path}
-        CODON_DIC="{codon_dict}"
-
         export CUDA_VISIBLE_DEVICES=""
         python {predict_script} \
-            --mask-option $MASK_OPTION \
-            --model_name $MODEL \
-            --base-dir $BASE_DIR \
-            --input-fasta-path $INPUT_FASTA \
-            --dms-input-path $DSM_INPUT \
+            --model_name {model} \
+            --output_dir {output_dir} \
+            --wt_aa_sequence {self.seq} \
+            --file_basename {self.user_seq_id} \
+            --dms_input_path {self.dms_input_path} \
             """)
 
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
@@ -585,13 +690,39 @@ class MuteMe():
         with open(slurm_script_path, "w", newline="\n") as script_file:
             script_file.write(slurm_script.strip() + "\n")  # Strip any leading/trailing spaces & ensure a final newline
 
-        # Make the script executable (optional, but prevents permission issues)
-        os.chmod(slurm_script_path, 0o755)
-
         # Submit the SLURM job
         subprocess.run(["sbatch", slurm_script_path])
 
         return slurm_script_path
+    
+    def parse_esmc_scores(self, esmc_intermediates_dir, esmc_output_prediction_path):
+        """Parse the ESMC scores and save to a file.
+        Parameters
+        ----------
+        esmc_intermediates_dir : str
+            Path to the directory containing the intermediate CSV files generated by ESMC.
+        esmc_output_prediction_path : str
+            Path to the output CSV file where the final predictions will be saved.
+        Returns
+        -------
+
+        None
+            The function saves the parsed scores to the specified output file.
+        """
+
+        esmc_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+        csv_path_list =  [os.path.join(esmc_intermediates_dir,f)  for f in os.listdir(esmc_intermediates_dir) if f.endswith(".csv")]
+
+        for csv in csv_path_list:
+            csv_df = pd.read_csv(csv, index_col=False).drop(columns = ["position_1_idx"])
+            esmc_df = esmc_df.merge(csv_df, on="mutant", how="left")
+
+        esmc_df.to_csv(esmc_output_prediction_path, index=False) 
+
+        non_logp_cols = [col for col in esmc_df.columns if col != "mutant" and not col.endswith("logp")]
+
+        esmc_esmc_df[non_logp_cols]
+
 
     def slurm_protein_mpnnddg_singularity(self, job_name_str, email, run_dir, model_type, input_PDB_path, output_basename, conda):
         """Takes in a batch of"""
@@ -728,13 +859,13 @@ class MuteMe():
 
         return slurm_script_path
     
-    def parse_ligand_mpnn_scores(self, input_file, output_file, positions=None, protein_seq=None, score_title="ligand_mpnn"):
+    def parse_ligand_mpnn_scores(self, ligand_mpnn_intermediates_dir, output_file, positions=None, protein_seq=None, score_title="ligand_mpnn"):
         """Parse the ligand mpnn scores and save to a file.
 
         Parameters
         ----------
-        input_file : str
-            Path to the input file containing the scores in .pt format.
+        ligand_mpnn_intermediates_dir : str
+            Path to the directory containing the intermediate .pt files generated by LigandMPNN.
         output_file : str
             Path to the output file where the parsed scores will be saved as a .csv file.
         positions : list, optional
@@ -753,172 +884,30 @@ class MuteMe():
             positions = self.mut_pos
         if protein_seq is None:
             protein_seq = self.seq
+        
+        pt_files = [os.path.join(ligand_mpnn_intermediates_dir, f) for f in os.listdir(ligand_mpnn_intermediates_dir) if f.endswith(".pt")]
+        
+        for input_file in pt_files:
+            score_title_prefix = score_title + "_" + os.path.basename(input_file).replace(".pt", "")
+            output_file_path = os.path.join(ligand_mpnn_intermediates_dir, os.path.basename(input_file).replace(".pt", ".csv"))
+            process_ligandmpnn(input_file=input_file, output_file=output_file, positions=positions, protein_seq=protein_seq, score_title=score_title_prefix)
 
-        process_ligandmpnn(input_file=input_file, output_file=output_file, positions=positions, protein_seq=protein_seq, score_title=score_title)
+        csv_files = [os.path.join(ligand_mpnn_intermediates_dir, f) for f in os.listdir(ligand_mpnn_intermediates_dir) if f.endswith(".csv")]
+
+        ligand_mpnn_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+        for csv in csv_files:
+            csv_df = pd.read_csv(csv, index_col=False)
+            
+            # conduct the marginal transform
+            non_logp_cols = [col for col in csv_df.columns if col != "mutant" and not col.endswith("logp")]
+
+
+            ligand_mpnn_df = ligand_mpnn_df.merge(csv_df, on="mutant", how="left")
+        
+        ligand_mpnn_df.to_csv(output_file, index=False)
+
 
         return 
-
-    
-    def slurm_tranception_scoring(job_name_str, tranception_dir, model_checkpoint, target_seq, dms_dir, dms_filename, msa_dir, msa_filename, msa_weights_dir, msa_weights_filename, msa_start, msa_end, out_dir):
-        job_name=f"tranception_scoring_{job_name_str}"
-        script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
-        slurm_script = textwrap.dedent(f"""\
-        #!/bin/bash
-        #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
-        #SBATCH --nodes=1
-        #SBATCH --ntasks=1
-        #SBATCH --cpus-per-task=16
-        #SBATCH --mem=100G
-
-        #SBATCH --output={out_dir}/{job_name}_%j.out
-        #SBATCH --error={out_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
-
-        #cd {tranception_dir}
-        source activate tranception_env  # Load any required modules
-
-        python3 {script_score_tranception} \
-                        --checkpoint {model_checkpoint} \
-                        --target_seq {target_seq} \
-                        --DMS_data_folder {dms_dir} \
-                        --DMS_file_name {dms_filename} \
-                        --MSA_folder {msa_dir} \
-                        --MSA_filename {msa_filename} \
-                        --MSA_weights_folder {msa_weights_dir} \
-                        --MSA_weight_file_name {msa_weights_filename} \
-                        --MSA_start {msa_start} \
-                        --MSA_end {msa_end} \
-                        --inference_time_retrieval \
-                        --output_scores_folder {out_dir}
-
-                
-        """)
-        # Write the script to a file
-        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
-        with open(slurm_script_path, "w") as script_file:
-            script_file.write(slurm_script)
-
-        # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
-
-    def slurm_tranception_scoring_autoregressive(job_name_str, tranception_dir, model_checkpoint, target_seq, dms_dir, dms_filename, out_dir):
-        job_name=f"tranception_scoring_{job_name_str}"
-        script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
-        slurm_script = textwrap.dedent(f"""\
-        #!/bin/bash
-        #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
-        #SBATCH --nodes=1
-        #SBATCH --ntasks=1
-        #SBATCH --cpus-per-task=16
-        #SBATCH --mem=100G
-
-        #SBATCH --output={out_dir}/{job_name}_%j.out
-        #SBATCH --error={out_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
-
-        #cd {tranception_dir}
-        source activate tranception_env  # Load any required modules
-
-        python3 {script_score_tranception} \
-                        --checkpoint {model_checkpoint} \
-                        --target_seq {target_seq} \
-                        --DMS_data_folder {dms_dir} \
-                        --DMS_file_name {dms_filename} \
-                        --output_scores_folder {out_dir}
-
-                        
-        """)
-        # Write the script to a file
-        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
-        with open(slurm_script_path, "w") as script_file:
-            script_file.write(slurm_script)
-
-        # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
-    
-    def run_transception_score(self,
-                            job_name,
-                            predict_script,
-                            base_dir,
-                            input_fasta_path,
-                            dms_input_path,
-                            msa_list,
-                            codon_dict,
-                            tranception_dir,
-                            dms_dir,
-                            dms_filename,
-                            msa_dir,
-                            model_checkpoint,
-                            email,
-                            conda_base,
-                            conda_env):
-        """
-        Generate and submit a SLURM job to run the Transception prediction pipeline
-        (with the extended argparse interface).Wrapper around trnaception slurm jobs
-        """
-        # ensure output dirs exist
-        os.makedirs(base_dir, exist_ok=True)
-        stdout_log = os.path.join(base_dir, f"{job_name}.out")
-        stderr_log = os.path.join(base_dir, f"{job_name}.err")
-
-        slurm_script = textwrap.dedent(f"""\
-        #!/bin/bash
-        #SBATCH --time=2-00:00:00
-        #SBATCH --cpus-per-task=26
-        #SBATCH --nodes=1
-        #SBATCH --mem=100G
-        #SBATCH -J {job_name}
-        #SBATCH --mail-user={email}
-        #SBATCH --mail-type=BEGIN,END,FAIL
-        #SBATCH -o {stdout_log}
-        #SBATCH -e {stderr_log}
-
-        echo "+++ STARTING job $SLURM_JOB_ID at $(date) on $(hostname) +++"
-        set -x
-
-        # initialize conda
-        source {conda_base}
-        conda activate {conda_env}
-
-        BASE_DIR={base_dir}
-        INPUT_FASTA={input_fasta_path}
-        DSM_INPUT={dms_input_path}
-        CODON_DIC="{codon_dict}"
-        INPUT_MSA_PATH={msa_list}
-        TRANCEPTION_DIR={tranception_dir}
-        DMS_DIR={dms_dir}
-        DMS_FILENAME={dms_filename}
-        MSA_DIR={msa_dir}
-        MODEL_CHECKPOINT={model_checkpoint}
-
-        export CUDA_VISIBLE_DEVICES=""
-        python {predict_script} \
-            --base-dir $BASE_DIR \
-            --input-fasta-path $INPUT_FASTA \
-            --dms-input-path $DSM_INPUT \
-            --codon-dict $CODON_DIC \
-            --input-msa-path $INPUT_MSA_PATH \
-            --tranception-dir $TRANCEPTION_DIR \
-            --dms-dir $DMS_DIR \
-            --dms-filename $DMS_FILENAME \
-            --msa-dir $MSA_DIR \
-            --model-checkpoint $MODEL_CHECKPOINT 
-            """)
-
-        script_path = os.path.join(base_dir, f"{job_name}.sh")
-        with open(script_path, 'w', newline='\n') as f:
-            f.write(slurm_script)
-        os.chmod(script_path, 0o755)
-        subprocess.run(["sbatch", script_path], check=True)
-        return script_path
 
 
     def slurm_progen_2_likelihood(self, job_name_str, env, model, progen_dir, out_dir):
@@ -938,6 +927,9 @@ class MuteMe():
         -------
         None 
         """
+        progen2_scores_dir = os.path.join(out_dir, "individual_scores")
+        os.makedirs(progen2_scores_dir, exist_ok=True)
+
         progen2_likelihood_py = os.path.join(progen_dir, "likelihood.py")
         # loop through the mutants to score.
         for index, row in self.dms_input.iterrows():
@@ -994,36 +986,47 @@ class MuteMe():
         return 
 
 
-    def slurm_esm_msa_1b_scoring(job_name_str, out_dir, email, scoring_script, model, sequence, dms_input, mut_col, dms_output, strategy, msa_path, conda_base, conda_env, msa_int=1024, offset=1):
+    def slurm_esm_msa_1b_scoring(self, job_name_str, conda_env, msa_path, out_dir, model="esm_msa1b_t12_100M_UR50S", strategy="masked-marginals",  mut_col="mutant", msa_int=1024, offset=1):
         job_name=f"esm_msa_1b_{job_name_str}"
+
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --time=2:00:00
-        #SBATCH --cpus-per-task=20
+        #SBATCH --cpus-per-task=24
         #SBATCH --nodes=1
         #SBATCH --mem=100G
         ##SBATCH --gres=gpu:p100:1
         ##SBATCH --partition=gpu
         #SBATCH -J "esm_msa_1b"
-        #SBATCH --mail-user={email}
+        #SBATCH --mail-user=idev@caltech.edu
         #SBATCH --account=shapirolab
 
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
-        source {conda_base}
-        conda activate {conda_env}
+        source activate {conda_env}
 
-        python {scoring_script} \
+        python {ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT} \
             --model-location {model} \
-            --sequence  {sequence} \
-            --dms-input {dms_input} \
+            --sequence  {self.seq} \
+            --dms-input {self.dms_input_path} \
             --mutation-col {mut_col} \
-            --dms-output {dms_output} \
             --offset-idx {offset} \
             --scoring-strategy {strategy} \
             --msa-path {msa_path} \
-            --msa-samples {msa_int}
+            --msa-samples {msa_int} \
+            --output-dir {out_dir}
+
+        python {ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT} \
+            --model-location {model} \
+            --sequence  {self.seq} \
+            --dms-input {self.dms_input_path} \
+            --mutation-col {mut_col} \
+            --offset-idx {offset} \
+            --scoring-strategy {strategy} \
+            --msa-path {msa_path} \
+            --msa-samples {msa_int} \
+            --output-dir {out_dir}
             """)
         # Write the script to a file
         slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
@@ -1033,7 +1036,224 @@ class MuteMe():
         # Submit the SLURM job
         subprocess.run(["sbatch", slurm_script_path])
 
-        return slurm_script_path, dms_output
+        return slurm_script_path
+    
+    def slurm_format_tranception_msa(self, job_name_str, conda_env, msa_input, output_dir, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3):
+        job_name=f"tranception_msa_format_{job_name_str}"
+
+        base_name = os.path.basename(msa_input).replace('.a3m', '')
+        weights_path = os.path.join(output_dir, f"{base_name}_weights.npy")
+        output_path = os.path.join(output_dir, f"{base_name}_focus_trimmed.a3m")
+
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --time=2:00:00
+        #SBATCH --cpus-per-task=24
+        #SBATCH --nodes=1
+        #SBATCH --mem=100G
+        #SBATCH -J {job_name}
+        #SBATCH --mail-user=idev@caltech.edu
+        #SBATCH --account=shapirolab
+
+        #SBATCH --output={output_dir}/{job_name}_%j.out
+        #SBATCH --error={output_dir}/{job_name}_%j.err
+
+        source activate {conda_env}
+
+        python {TRANCEPTION_FORMAT_PYTHON_SCRIPT} \
+            --msa_input {msa_input} \
+            --weights_path  {weights_path} \
+            --output_path {output_path} \
+            --theta {theta} \
+            --thresh_sequence_frac_gaps {thresh_sequence_frac_gaps} \
+            --thresh_focus_cols_frac_gaps {thresh_focus_cols_frac_gaps} \
+                      """)
+        # Write the script to a file
+        slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return weights_path, output_path
+    
+    def slurm_tranception_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6):
+        job_name=f"tranception_scoring_{job_name_str}"
+        script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
+        dms_dir = os.path.dirname(self.dms_input_path)
+        dms_filename = os.path.basename(self.dms_input_path)
+
+        msa_dir = os.path.dirname(msa_path)
+        msa_filename = os.path.basename(msa_path)
+        msa_weights_dir = os.path.dirname(msa_weights_path)
+        msa_weights_filename = os.path.basename(msa_weights_path)
+        
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --job-name={job_name}
+        #SBATCH --time=2-00:00:00
+        ## /SBATCH -p general
+        #SBATCH --nodes=1
+        #SBATCH --ntasks=1
+        #SBATCH --cpus-per-task=16
+        #SBATCH --mem=100G
+
+        #SBATCH --output={out_dir}/{job_name}_%j.out
+        #SBATCH --error={out_dir}/{job_name}_%j.err
+        #SBATCH --mail-user=idev@caltech.edu
+
+        source activate {conda_env}  # Load any required modules
+
+        python3 {script_score_tranception} \
+                        --checkpoint {model_checkpoint} \
+                        --target_seq {self.seq} \
+                        --DMS_data_folder {dms_dir} \
+                        --DMS_file_name {dms_filename} \
+                        --MSA_folder {msa_dir} \
+                        --MSA_filename {msa_filename} \
+                        --MSA_weights_folder {msa_weights_dir} \
+                        --MSA_weight_file_name {msa_weights_filename} \
+                        --MSA_start {msa_start} \
+                        --MSA_end {msa_end} \
+                        --inference_time_retrieval \
+                        --output_scores_folder {out_dir} \
+                        --retrieval_inference_weight {retrieval_inference_weight}
+
+            """)
+        # Write the script to a file
+        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return
+    
+    def slurm_tranception_autoregressive_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, out_dir):
+        job_name=f"tranception_scoring_{job_name_str}"
+        script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
+        dms_dir = os.path.dirname(self.dms_input_path)
+        dms_filename = os.path.basename(self.dms_input_path)
+        
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --job-name={job_name}
+        #SBATCH --time=2-00:00:00
+        ## /SBATCH -p general
+        #SBATCH --nodes=1
+        #SBATCH --ntasks=1
+        #SBATCH --cpus-per-task=16
+        #SBATCH --mem=100G
+
+        #SBATCH --output={out_dir}/{job_name}_%j.out
+        #SBATCH --error={out_dir}/{job_name}_%j.err
+        #SBATCH --mail-user=idev@caltech.edu
+
+        source activate {conda_env}  # Load any required modules
+        
+        python3 {script_score_tranception} \
+                        --checkpoint {model_checkpoint} \
+                        --target_seq {self.seq} \
+                        --DMS_data_folder {dms_dir} \
+                        --DMS_file_name {dms_filename} \
+                        --output_scores_folder {out_dir}
+
+            """)
+        # Write the script to a file
+        slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return
+
+    def parse_tranception_outputs(self, traception_msa_dir_list, output_path):  
+        dms_input_df=pd.read_csv(self.dms_input_path)
+        all_scores_df = dms_input_df[["mutant"]]
+        for msa_dir_path in traception_msa_dir_list:
+            output_score_filename = os.path.basename(self.dms_input_path)
+            msa_name = os.path.basename(msa_dir_path).replace(".a3m", "")
+            list_all_files = os.listdir(msa_dir_path)
+
+            dir_names = [i for i in list_all_files if os.path.isdir(os.path.join(msa_dir_path, i))]
+
+            for dir_name in dir_names:
+                dir = os.path.join(msa_dir_path, dir_name)
+                scores_df = pd.read_csv(os.path.join(dir, output_score_filename))
+                scores_df = scores_df.drop_duplicates()
+               
+                scores_df["mutant"] = scores_df['mutated_sequence'].apply(lambda x: get_mutation_string(self.seq, x))
+                scores_df = dms_input_df[["mutant"]].merge(scores_df, on="mutant", how="left")
+                scores_df = scores_df.fillna(0.0)
+                scores_df["position"] = scores_df["mutant"].str.extract(r"[\w]{1}(\d+)[\w]{1}")[0].astype(int)
+
+
+                scores_df["logp"] = scores_df.groupby("position")["avg_score"].transform(lambda x: log_softmax_group(np.exp(x)))
+                
+                scores_df = scores_df[["mutant","avg_score", "logp"]].rename(columns={"avg_score":f"{msa_name}_{dir_name}_avg_score", "logp":f"{msa_name}_{dir_name}_logp"})
+                all_scores_df = all_scores_df.merge(scores_df, on="mutant", how="left")
+        
+        all_scores_df.to_csv(output_path, index=False)
+
+    
+    def slurm_glm2_embeddings(self, job_name, conda_env, input_path, output_dir, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT):
+        
+        if create_input:
+            # Create the input file for GLM2 embeddings
+            with open(input_path, "w") as f:
+                f.write("<+>" + str(self.seq))
+        else:
+            # Ensure the input file exists
+            if not os.path.exists(input_path):
+                raise FileNotFoundError(f"Input file {input_path} does not exist.")
+        
+        os.makedirs(output_dir, exist_ok=True)
+        stdout_log = os.path.join(output_dir, f"{job_name}.out")
+        stderr_log = os.path.join(output_dir, f"{job_name}.err")
+
+        # Properly formatted SLURM script
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --time=2-00:00:00
+        #SBATCH --cpus-per-task=26
+        #SBATCH --nodes=1
+        #SBATCH --mem=64G
+        #SBATCH -J {job_name}
+        #SBATCH --gres=gpu:p100:1
+        #SBATCH --partition=gpu
+        #SBATCH --mail-user=idev@caltech.edu
+        #SBATCH --mail-type=BEGIN
+        #SBATCH --mail-type=END
+        #SBATCH --mail-type=FAIL
+
+        #SBATCH --output {stdout_log} # STDOUT
+        #SBATCH --error={stderr_log} # STDERR
+
+
+        source activate {conda_env}
+
+        
+        python {predict_script} \
+            --input_file {input_path} \
+            --output_dir {output_dir} \
+            --dms_input_path {self.dms_input_path} \
+            """)
+
+        slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
+
+        # Ensure script is written with correct newlines
+        with open(slurm_script_path, "w", newline="\n") as script_file:
+            script_file.write(slurm_script.strip() + "\n")  # Strip any leading/trailing spaces & ensure a final newline
+
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+
 
     # the following functions are used to modify the sequence to ensure that the TIS is out-of-frame and has the lowest efficiency possible
     def process_sequence(self, sequence_input=None):
