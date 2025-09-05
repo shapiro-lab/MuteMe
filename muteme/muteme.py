@@ -1530,4 +1530,846 @@ class MuteMe():
             self.error_list.append(error_message) # Append error message to error_list
             warnings.warn(error_message)
  
+    def run_renilla_luciferase_pipeline(self, exp_dir=None, run_models=None, run_type="slurm"):
+        """
+        Orchestrates the complete Renilla luciferase mutation prediction pipeline.
+        
+        This function runs all prediction models for Renilla luciferase mutations,
+        including Rosetta Cart ddG, LigandMPNN, Protein MPNN DDG, ProGen, ESMC,
+        ESM1B, Tranception, and GLM2.
+        
+        Parameters
+        ----------
+        exp_dir : str, optional
+            Base directory for the experiment. If None, uses default path.
+        run_models : list, optional
+            List of specific models to run. If None, runs all models.
+            Options: ['rosetta', 'ligand_mpnn', 'protein_mpnn_ddg', 'progen', 'esmc', 'esm1b', 'tranception', 'glm2']
+        run_type : str, default "slurm"
+            Type of execution. Options: "slurm" or "local"
+            
+        Returns
+        -------
+        dict
+            Dictionary containing paths to all output files and intermediate directories
+        """
+        import os
+        import shutil
+        
+        # Set up experiment directory structure
+        if exp_dir is None:
+            exp_dir = "/resnick/groups/shapirolab/idev/data/semper_mutate/MuteMe/experiments/ishaan_rluc"
+        
+        os.makedirs(exp_dir, exist_ok=True)
+        
+        input_dir = os.path.join(exp_dir, "inputs")
+        os.makedirs(input_dir, exist_ok=True)
+        
+        intermed_dir = os.path.join(exp_dir, "intermediates")
+        os.makedirs(intermed_dir, exist_ok=True)
+        
+        output_dir = os.path.join(exp_dir, "outputs")
+        os.makedirs(output_dir, exist_ok=True)
+        
+        # Define all available models
+        all_models = ['rosetta', 'ligand_mpnn', 'protein_mpnn_ddg', 'progen', 'esmc', 'esm1b', 'tranception', 'glm2']
+        
+        # Determine which models to run
+        if run_models is None:
+            models_to_run = all_models
+        else:
+            models_to_run = [model for model in run_models if model in all_models]
+        
+        # Environment and path definitions
+        rosetta_bin_path = "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin"
+        ligand_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/ligandmpnn_env"
+        ligand_mpnn_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN"
+        protein_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/proteinmpnn_ddg"
+        progen_dir_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2"
+        progen_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env"
+        emc_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env"
+        esmfold_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold"
+        tranception_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception"
+        tranception_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/tranception_env"
+        glm2_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/glm2_env"
+        
+        # Input file paths
+        fasta_path = os.path.join(input_dir, "P27652_renilla_luc_nt.fa")
+        mmcif_path_nosubstrate = os.path.join(input_dir, "chai_P27652_nosubstrate_prediction.cif")
+        mmcif_path_substrate = os.path.join(input_dir, "chai_P27652_coelenterzine_h_prediction.cif")
+        rosetta_relax_protocol_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/MuteMe/muteme/vars/rosetta_relax_Frenz2020.xml"
+        
+        # MSA paths
+        uniref_msa = os.path.join(input_dir, "colabfold_uniref.a3m")
+        dmsa_msa = os.path.join(input_dir, "dMSA.a3m")
+        uniref_1024_msa = os.path.join(input_dir, "colabfold_uniref_diverse_1024_lowercase_removed.a3m")
+        dmsa_1024_msa = os.path.join(input_dir, "dMSA_diverse_1024_lowercase_removed.a3m")
+        
+        # Structure preparation
+        pdb_path_nosubstrate = os.path.join(intermed_dir, "chai_P27652_nosubstrate_prediction.pdb")
+        pdb_path_substrate = os.path.join(intermed_dir, "chai_P27652_coelenterzine_h_prediction.pdb")
+        
+        # Convert mmCIF to PDB
+        if os.path.exists(mmcif_path_nosubstrate):
+            convert_cif_to_pdb(input_cif_path=mmcif_path_nosubstrate, output_pdb_path=pdb_path_nosubstrate)
+        if os.path.exists(mmcif_path_substrate):
+            convert_cif_to_pdb(input_cif_path=mmcif_path_substrate, output_pdb_path=pdb_path_substrate)
+        
+        # Relax the no substrate PDB for Rosetta modeling
+        relax_pdb_path_nosubstrate = os.path.join(intermed_dir, "chai_P27652_nosubstrate_prediction_0001.pdb")
+        
+        # Prepare nucleotide sequence and create DMS input
+        if os.path.exists(fasta_path):
+            nucleotide_record = list(SeqIO.parse(fasta_path, "fasta"))[0]
+            print(f"Processing sequence: {nucleotide_record.id}")
+            print(f"Sequence length: {len(nucleotide_record.seq)}")
+        
+        # Find methionines to mutate, exclude the N-terminal methionine
+        idx_0_met_pos = self.identify_aa_fragments("M")[1:]  # Exclude first methionine
+        print(f"Methionine positions to mutate: {idx_0_met_pos}")
+        
+        # Make DMS input file
+        dms_input_path = os.path.join(intermed_dir, "dms_input.csv")
+        self.make_dms_input(idx_0_met_pos, save_path=dms_input_path)
+        
+        # Initialize results dictionary
+        results = {
+            'experiment_dir': exp_dir,
+            'input_dir': input_dir,
+            'intermediate_dir': intermed_dir,
+            'output_dir': output_dir,
+            'dms_input_path': dms_input_path,
+            'mutations': idx_0_met_pos,
+            'outputs': {}
+        }
+        
+        # Run Rosetta Cart ddG predictions
+        if 'rosetta' in models_to_run:
+            print("Running Rosetta Cart ddG predictions...")
+            rosetta_compiled_dir = os.path.join(output_dir, "rosetta")
+            os.makedirs(rosetta_compiled_dir, exist_ok=True)
+            
+            rosetta_intermediates_dir = os.path.join(intermed_dir, "rosetta")
+            os.makedirs(rosetta_intermediates_dir, exist_ok=True)
+            
+            mut_file_dir = os.path.join(rosetta_intermediates_dir, "mut_files")
+            os.makedirs(mut_file_dir, exist_ok=True)
+            
+            rosetta_raw_dir = os.path.join(rosetta_intermediates_dir, "raw_predictions")
+            os.makedirs(rosetta_raw_dir, exist_ok=True)
+            
+            # Create single mutant files
+            mut_file_idx_list, mut_file_paths_list = self.write_ddg_monomer_mut_files(output_dir=mut_file_dir, z=1)
+            
+            # Submit Rosetta jobs
+            for i, mut_file_i in zip(mut_file_idx_list, mut_file_paths_list):
+                self.slurm_franz_cartddg(
+                    job_name_str="Rluc_DSM_cart_ddg",
+                    batch=i,
+                    cart_out_dir=rosetta_raw_dir,
+                    rosetta_bin=rosetta_bin_path,
+                    input_PDB_path=relax_pdb_path_nosubstrate,
+                    iterations=5,
+                    mutation_file=mut_file_i,
+                    frag_nbrs=2
+                )
+            
+            # Compile predictions
+            self.slurm_post_process_calc_ddg(
+                job_name_str="cartddg_compile",
+                ddg_files_dir=rosetta_raw_dir,
+                output_path=os.path.join(rosetta_compiled_dir, "prediction.csv")
+            )
+            
+            results['outputs']['rosetta'] = os.path.join(rosetta_compiled_dir, "prediction.csv")
+        
+        # Run LigandMPNN predictions
+        if 'ligand_mpnn' in models_to_run:
+            print("Running LigandMPNN predictions...")
+            ligand_mpnn_intermediates_dir = os.path.join(intermed_dir, "ligand_mpnn")
+            os.makedirs(ligand_mpnn_intermediates_dir, exist_ok=True)
+            
+            ligand_mpnn_out_dir = os.path.join(output_dir, "ligand_mpnn")
+            os.makedirs(ligand_mpnn_out_dir, exist_ok=True)
+            
+            ligand_mpnn_pt_interm_path = os.path.join(
+                ligand_mpnn_intermediates_dir, 
+                os.path.basename(pdb_path_substrate).replace(".pdb", ".pt")
+            )
+            ligand_mpnn_prediction_path = os.path.join(ligand_mpnn_out_dir, "prediction.csv")
+            
+            # Run LigandMPNN
+            self.slurm_ligand_mpnn(
+                job_name_str=self.user_seq_id,
+                outdir=ligand_mpnn_intermediates_dir,
+                package_bin=ligand_mpnn_bin,
+                model_type="ligand_mpnn",
+                model_path="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN/model_params/ligandmpnn_v_32_020_25.pt",
+                input_PDB_path=pdb_path_substrate,
+                env_path=ligand_mpnn_env,
+                no_batches=10
+            )
+            
+            # Consolidate predictions
+            self.parse_ligand_mpnn_scores(
+                input_file=ligand_mpnn_pt_interm_path,
+                output_file=ligand_mpnn_prediction_path,
+                positions=idx_0_met_pos
+            )
+            
+            results['outputs']['ligand_mpnn'] = ligand_mpnn_prediction_path
+        
+        # Run Protein MPNN DDG predictions
+        if 'protein_mpnn_ddg' in models_to_run:
+            print("Running Protein MPNN DDG predictions...")
+            protein_mpnn_ddg_intermediates_dir = os.path.join(intermed_dir, "protein_mpnn_ddg")
+            os.makedirs(protein_mpnn_ddg_intermediates_dir, exist_ok=True)
+            
+            protein_mpnn_structure_file = os.path.join(protein_mpnn_ddg_intermediates_dir, os.path.basename(pdb_path_nosubstrate))
+            shutil.copyfile(pdb_path_nosubstrate, protein_mpnn_structure_file)
+            
+            protein_mpnn_ddg_out_dir = os.path.join(output_dir, "protein_mpnn_ddg")
+            os.makedirs(protein_mpnn_ddg_out_dir, exist_ok=True)
+            
+            intermediate_basename = "prediction_interm.csv"
+            protein_mpnn_ddg_csv_interm_path = os.path.join(protein_mpnn_ddg_intermediates_dir, intermediate_basename)
+            protein_mpnn_ddg_output_prediction_path = os.path.join(protein_mpnn_ddg_out_dir, "prediction.csv")
+            
+            # Run Protein MPNN DDG
+            self.slurm_protein_mpnnddg_singularity(
+                job_name_str="Rluc_protein_mpnn_ddg",
+                email="idev@caltech.edu",
+                run_dir=protein_mpnn_ddg_intermediates_dir,
+                model_type="v_48_020",
+                input_PDB_path=protein_mpnn_structure_file,
+                output_basename=intermediate_basename,
+                conda=protein_mpnn_env
+            )
+            
+            # Parse results
+            self.parse_protein_mpnnddg_scores(
+                input_file=protein_mpnn_ddg_csv_interm_path,
+                output_file=protein_mpnn_ddg_output_prediction_path,
+                positions=idx_0_met_pos
+            )
+            
+            results['outputs']['protein_mpnn_ddg'] = protein_mpnn_ddg_output_prediction_path
+        
+        # Run ProGen predictions
+        if 'progen' in models_to_run:
+            print("Running ProGen predictions...")
+            progen_intermediates_dir = os.path.join(intermed_dir, "progen")
+            os.makedirs(progen_intermediates_dir, exist_ok=True)
+            
+            progen_out_dir = os.path.join(output_dir, "progen")
+            os.makedirs(progen_out_dir, exist_ok=True)
+            
+            progen_output_prediction_path = os.path.join(progen_out_dir, "prediction.csv")
+            
+            # Run ProGen
+            self.slurm_progen_2_likelihood(
+                job_name_str="rluc_progen2",
+                env=progen_env,
+                model="progen2-base",
+                progen_dir=progen_dir_path,
+                out_dir=progen_intermediates_dir
+            )
+            
+            # Parse results
+            self.parse_progen2_scores(
+                model_outputs_dir=progen_intermediates_dir,
+                output_path=progen_output_prediction_path
+            )
+            
+            results['outputs']['progen'] = progen_output_prediction_path
+        
+        # Run ESMC predictions
+        if 'esmc' in models_to_run:
+            print("Running ESMC predictions...")
+            esmc_intermediates_dir = os.path.join(intermed_dir, "esmc")
+            os.makedirs(esmc_intermediates_dir, exist_ok=True)
+            
+            esmc_out_dir = os.path.join(output_dir, "esmc")
+            os.makedirs(esmc_out_dir, exist_ok=True)
+            
+            esmc_output_prediction_path = os.path.join(esmc_out_dir, "prediction.csv")
+            
+            # Run ESMC
+            self.slurm_esmc(
+                job_name=self.user_seq_id,
+                conda_env=emc_env,
+                output_dir=esmc_intermediates_dir
+            )
+            
+            # Process results
+            esmc_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+            csv_path_list = [os.path.join(esmc_intermediates_dir, f) for f in os.listdir(esmc_intermediates_dir) if f.endswith(".csv")]
+            
+            for csv in csv_path_list:
+                csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
+                esmc_df = esmc_df.merge(csv_df, on="mutant", how="left")
+            
+            esmc_df.to_csv(esmc_output_prediction_path, index=False)
+            results['outputs']['esmc'] = esmc_output_prediction_path
+        
+        # Run ESM1B predictions
+        if 'esm1b' in models_to_run:
+            print("Running ESM1B predictions...")
+            esm1b_intermediates_dir = os.path.join(intermed_dir, "esm1b")
+            os.makedirs(esm1b_intermediates_dir, exist_ok=True)
+            
+            esm1b_out_dir = os.path.join(output_dir, "esm1b")
+            os.makedirs(esm1b_out_dir, exist_ok=True)
+            
+            esm1b_output_prediction_path = os.path.join(esm1b_out_dir, "prediction.csv")
+            
+            # Process MSAs
+            msa_intermediates_dir_list = []
+            for msa_path in [uniref_1024_msa, dmsa_1024_msa]:
+                msa_intermediates_dir = os.path.join(esm1b_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
+                os.makedirs(msa_intermediates_dir, exist_ok=True)
+                msa_intermediates_dir_list.append(msa_intermediates_dir)
+            
+            # Process results
+            msa_1b_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+            csv_path_list = []
+            for msa_intermediates_dir in msa_intermediates_dir_list:
+                csv_path = [os.path.join(msa_intermediates_dir, f) for f in os.listdir(msa_intermediates_dir) if f.endswith(".csv")]
+                csv_path_list.extend(csv_path)
+            
+            for csv in csv_path_list:
+                csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
+                msa_1b_df = msa_1b_df.merge(csv_df, on="mutant", how="left")
+            
+            msa_1b_df.to_csv(esm1b_output_prediction_path, index=False)
+            results['outputs']['esm1b'] = esm1b_output_prediction_path
+        
+        # Run Tranception predictions
+        if 'tranception' in models_to_run:
+            print("Running Tranception predictions...")
+            tranception_intermediates_dir = os.path.join(intermed_dir, "tranception")
+            os.makedirs(tranception_intermediates_dir, exist_ok=True)
+            
+            tranception_out_dir = os.path.join(output_dir, "tranception")
+            os.makedirs(tranception_out_dir, exist_ok=True)
+            
+            tranception_output_prediction_path = os.path.join(tranception_out_dir, "prediction.csv")
+            
+            # Format MSAs for Tranception
+            tranception_msa_dir_list = []
+            tranception_msa_list = []
+            tranception_weights_list = []
+            
+            for msa_path in [uniref_msa, dmsa_msa]:
+                msa_intermediates_dir = os.path.join(tranception_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
+                os.makedirs(msa_intermediates_dir, exist_ok=True)
+                
+                tranception_weights_path, tranception_msa_path = self.slurm_format_tranception_msa(
+                    job_name_str=self.user_seq_id,
+                    conda_env=tranception_env,
+                    msa_input=uniref_msa,
+                    output_dir=msa_intermediates_dir,
+                    theta=0.2,
+                    thresh_sequence_frac_gaps=0.5,
+                    thresh_focus_cols_frac_gaps=0.3
+                )
+                
+                tranception_msa_dir_list.append(msa_intermediates_dir)
+                tranception_msa_list.append(tranception_msa_path)
+                tranception_weights_list.append(tranception_weights_path)
+            
+            # Run Tranception scoring
+            for msa_dir_path, trimmed_msa_path, weights_path in zip(tranception_msa_dir_list, tranception_msa_list, tranception_weights_list):
+                self.slurm_tranception_scoring(
+                    job_name_str=self.user_seq_id,
+                    tranception_dir=tranception_bin,
+                    conda_env=tranception_env,
+                    model_checkpoint="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception/Tranception_Large",
+                    msa_path=trimmed_msa_path,
+                    msa_weights_path=weights_path,
+                    msa_start=1,
+                    msa_end=len(self.seq),
+                    out_dir=msa_dir_path
+                )
+                
+                self.slurm_tranception_autoregressive_scoring(
+                    job_name_str=self.user_seq_id,
+                    tranception_dir=tranception_bin,
+                    conda_env=tranception_env,
+                    model_checkpoint="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception/Tranception_Large",
+                    out_dir=msa_dir_path
+                )
+            
+            # Parse results
+            self.parse_tranception_outputs(tranception_msa_dir_list, tranception_output_prediction_path)
+            results['outputs']['tranception'] = tranception_output_prediction_path
+        
+        # Run GLM2 predictions
+        if 'glm2' in models_to_run:
+            print("Running GLM2 predictions...")
+            glm2_intermediates_dir = os.path.join(intermed_dir, "glm2")
+            os.makedirs(glm2_intermediates_dir, exist_ok=True)
+            
+            glm2_out_dir = os.path.join(output_dir, "glm2")
+            os.makedirs(glm2_out_dir, exist_ok=True)
+            
+            glm2_output_prediction_path = os.path.join(glm2_out_dir, "prediction.csv")
+            
+            # Run GLM2
+            self.slurm_glm2_embeddings(
+                job_name=self.user_seq_id,
+                conda_env=glm2_env,
+                input_path=os.path.join(input_dir, "glm2_P27652_renilla_luc.txt"),
+                output_dir=glm2_intermediates_dir,
+                create_input=True
+            )
+            
+            # Copy prediction files
+            import glob
+            prediction_files = glob.glob(os.path.join(glm2_intermediates_dir, "prediction*"))
+            if prediction_files:
+                shutil.copy2(prediction_files[0], glm2_output_prediction_path)
+            
+            results['outputs']['glm2'] = glm2_output_prediction_path
+        
+        print(f"Pipeline completed. Results saved in: {exp_dir}")
+        print("Output files:")
+        for model, path in results['outputs'].items():
+            print(f"  {model}: {path}")
+        
+        return results 
+
+    def run_mutation_prediction_pipeline(self, exp_dir=None, run_models=None, run_type="slurm", 
+                                       input_files=None, mutation_positions=None, amino_acid_to_mutate="M"):
+        """
+        Orchestrates a complete mutation prediction pipeline for any protein.
+        
+        This function runs all prediction models for protein mutations,
+        including Rosetta Cart ddG, LigandMPNN, Protein MPNN DDG, ProGen, ESMC,
+        ESM1B, Tranception, and GLM2.
+        
+        Parameters
+        ----------
+        exp_dir : str, optional
+            Base directory for the experiment. If None, uses default path.
+        run_models : list, optional
+            List of specific models to run. If None, runs all models.
+            Options: ['rosetta', 'ligand_mpnn', 'protein_mpnn_ddg', 'progen', 'esmc', 'esm1b', 'tranception', 'glm2']
+        run_type : str, default "slurm"
+            Type of execution. Options: "slurm" or "local"
+        input_files : dict, optional
+            Dictionary containing input file paths. If None, uses default naming convention.
+            Keys: 'fasta', 'mmcif_nosubstrate', 'mmcif_substrate', 'uniref_msa', 'dmsa_msa', 
+                  'uniref_1024_msa', 'dmsa_1024_msa', 'glm2_input'
+        mutation_positions : list, optional
+            List of 0-indexed positions to mutate. If None, finds all positions of amino_acid_to_mutate.
+        amino_acid_to_mutate : str, default "M"
+            Amino acid to mutate. Only used if mutation_positions is None.
+            
+        Returns
+        -------
+        dict
+            Dictionary containing paths to all output files and intermediate directories
+        """
+        import os
+        import shutil
+        
+        # Set up experiment directory structure
+        if exp_dir is None:
+            exp_dir = f"/resnick/groups/shapirolab/idev/data/semper_mutate/MuteMe/experiments/{self.user_seq_id}"
+        
+        os.makedirs(exp_dir, exist_ok=True)
+        
+        input_dir = os.path.join(exp_dir, "inputs")
+        os.makedirs(input_dir, exist_ok=True)
+        
+        intermed_dir = os.path.join(exp_dir, "intermediates")
+        os.makedirs(intermed_dir, exist_ok=True)
+        
+        output_dir = os.path.join(exp_dir, "outputs")
+        os.makedirs(output_dir, exist_ok=True)
+        
+        # Define all available models
+        all_models = ['rosetta', 'ligand_mpnn', 'protein_mpnn_ddg', 'progen', 'esmc', 'esm1b', 'tranception', 'glm2']
+        
+        # Determine which models to run
+        if run_models is None:
+            models_to_run = all_models
+        else:
+            models_to_run = [model for model in run_models if model in all_models]
+        
+        # Environment and path definitions
+        rosetta_bin_path = "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin"
+        ligand_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/ligandmpnn_env"
+        ligand_mpnn_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN"
+        protein_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/proteinmpnn_ddg"
+        progen_dir_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2"
+        progen_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env"
+        emc_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env"
+        esmfold_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold"
+        tranception_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception"
+        tranception_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/tranception_env"
+        glm2_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/glm2_env"
+        
+        # Input file paths - use provided files or default naming
+        if input_files is None:
+            input_files = {}
+        
+        fasta_path = input_files.get('fasta', os.path.join(input_dir, f"{self.user_seq_id}_nt.fa"))
+        mmcif_path_nosubstrate = input_files.get('mmcif_nosubstrate', os.path.join(input_dir, f"{self.user_seq_id}_nosubstrate_prediction.cif"))
+        mmcif_path_substrate = input_files.get('mmcif_substrate', os.path.join(input_dir, f"{self.user_seq_id}_substrate_prediction.cif"))
+        rosetta_relax_protocol_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/MuteMe/muteme/vars/rosetta_relax_Frenz2020.xml"
+        
+        # MSA paths
+        uniref_msa = input_files.get('uniref_msa', os.path.join(input_dir, "colabfold_uniref.a3m"))
+        dmsa_msa = input_files.get('dmsa_msa', os.path.join(input_dir, "dMSA.a3m"))
+        uniref_1024_msa = input_files.get('uniref_1024_msa', os.path.join(input_dir, "colabfold_uniref_diverse_1024_lowercase_removed.a3m"))
+        dmsa_1024_msa = input_files.get('dmsa_1024_msa', os.path.join(input_dir, "dMSA_diverse_1024_lowercase_removed.a3m"))
+        
+        # Structure preparation
+        pdb_path_nosubstrate = os.path.join(intermed_dir, f"{self.user_seq_id}_nosubstrate_prediction.pdb")
+        pdb_path_substrate = os.path.join(intermed_dir, f"{self.user_seq_id}_substrate_prediction.pdb")
+        
+        # Convert mmCIF to PDB
+        if os.path.exists(mmcif_path_nosubstrate):
+            convert_cif_to_pdb(input_cif_path=mmcif_path_nosubstrate, output_pdb_path=pdb_path_nosubstrate)
+        if os.path.exists(mmcif_path_substrate):
+            convert_cif_to_pdb(input_cif_path=mmcif_path_substrate, output_pdb_path=pdb_path_substrate)
+        
+        # Relax the no substrate PDB for Rosetta modeling
+        relax_pdb_path_nosubstrate = os.path.join(intermed_dir, f"{self.user_seq_id}_nosubstrate_prediction_0001.pdb")
+        
+        # Prepare nucleotide sequence and create DMS input
+        if os.path.exists(fasta_path):
+            nucleotide_record = list(SeqIO.parse(fasta_path, "fasta"))[0]
+            print(f"Processing sequence: {nucleotide_record.id}")
+            print(f"Sequence length: {len(nucleotide_record.seq)}")
+        
+        # Determine mutation positions
+        if mutation_positions is None:
+            # Find all positions of the specified amino acid, exclude N-terminal if it's methionine
+            all_positions = self.identify_aa_fragments(amino_acid_to_mutate)
+            if amino_acid_to_mutate == "M" and all_positions and all_positions[0] == 0:
+                # Exclude N-terminal methionine
+                mutation_positions = all_positions[1:]
+            else:
+                mutation_positions = all_positions
+        
+        print(f"Positions to mutate ({amino_acid_to_mutate}): {mutation_positions}")
+        
+        # Make DMS input file
+        dms_input_path = os.path.join(intermed_dir, "dms_input.csv")
+        self.make_dms_input(mutation_positions, save_path=dms_input_path)
+        
+        # Initialize results dictionary
+        results = {
+            'experiment_dir': exp_dir,
+            'input_dir': input_dir,
+            'intermediate_dir': intermed_dir,
+            'output_dir': output_dir,
+            'dms_input_path': dms_input_path,
+            'mutations': mutation_positions,
+            'amino_acid_mutated': amino_acid_to_mutate,
+            'outputs': {}
+        }
+        
+        # Run Rosetta Cart ddG predictions
+        if 'rosetta' in models_to_run:
+            print("Running Rosetta Cart ddG predictions...")
+            rosetta_compiled_dir = os.path.join(output_dir, "rosetta")
+            os.makedirs(rosetta_compiled_dir, exist_ok=True)
+            
+            rosetta_intermediates_dir = os.path.join(intermed_dir, "rosetta")
+            os.makedirs(rosetta_intermediates_dir, exist_ok=True)
+            
+            mut_file_dir = os.path.join(rosetta_intermediates_dir, "mut_files")
+            os.makedirs(mut_file_dir, exist_ok=True)
+            
+            rosetta_raw_dir = os.path.join(rosetta_intermediates_dir, "raw_predictions")
+            os.makedirs(rosetta_raw_dir, exist_ok=True)
+            
+            # Create single mutant files
+            mut_file_idx_list, mut_file_paths_list = self.write_ddg_monomer_mut_files(output_dir=mut_file_dir, z=1)
+            
+            # Submit Rosetta jobs
+            for i, mut_file_i in zip(mut_file_idx_list, mut_file_paths_list):
+                self.slurm_franz_cartddg(
+                    job_name_str=f"{self.user_seq_id}_DSM_cart_ddg",
+                    batch=i,
+                    cart_out_dir=rosetta_raw_dir,
+                    rosetta_bin=rosetta_bin_path,
+                    input_PDB_path=relax_pdb_path_nosubstrate,
+                    iterations=5,
+                    mutation_file=mut_file_i,
+                    frag_nbrs=2
+                )
+            
+            # Compile predictions
+            self.slurm_post_process_calc_ddg(
+                job_name_str="cartddg_compile",
+                ddg_files_dir=rosetta_raw_dir,
+                output_path=os.path.join(rosetta_compiled_dir, "prediction.csv")
+            )
+            
+            results['outputs']['rosetta'] = os.path.join(rosetta_compiled_dir, "prediction.csv")
+        
+        # Run LigandMPNN predictions
+        if 'ligand_mpnn' in models_to_run:
+            print("Running LigandMPNN predictions...")
+            ligand_mpnn_intermediates_dir = os.path.join(intermed_dir, "ligand_mpnn")
+            os.makedirs(ligand_mpnn_intermediates_dir, exist_ok=True)
+            
+            ligand_mpnn_out_dir = os.path.join(output_dir, "ligand_mpnn")
+            os.makedirs(ligand_mpnn_out_dir, exist_ok=True)
+            
+            ligand_mpnn_pt_interm_path = os.path.join(
+                ligand_mpnn_intermediates_dir, 
+                os.path.basename(pdb_path_substrate).replace(".pdb", ".pt")
+            )
+            ligand_mpnn_prediction_path = os.path.join(ligand_mpnn_out_dir, "prediction.csv")
+            
+            # Run LigandMPNN
+            self.slurm_ligand_mpnn(
+                job_name_str=self.user_seq_id,
+                outdir=ligand_mpnn_intermediates_dir,
+                package_bin=ligand_mpnn_bin,
+                model_type="ligand_mpnn",
+                model_path="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN/model_params/ligandmpnn_v_32_020_25.pt",
+                input_PDB_path=pdb_path_substrate,
+                env_path=ligand_mpnn_env,
+                no_batches=10
+            )
+            
+            # Consolidate predictions
+            self.parse_ligand_mpnn_scores(
+                input_file=ligand_mpnn_pt_interm_path,
+                output_file=ligand_mpnn_prediction_path,
+                positions=mutation_positions
+            )
+            
+            results['outputs']['ligand_mpnn'] = ligand_mpnn_prediction_path
+        
+        # Run Protein MPNN DDG predictions
+        if 'protein_mpnn_ddg' in models_to_run:
+            print("Running Protein MPNN DDG predictions...")
+            protein_mpnn_ddg_intermediates_dir = os.path.join(intermed_dir, "protein_mpnn_ddg")
+            os.makedirs(protein_mpnn_ddg_intermediates_dir, exist_ok=True)
+            
+            protein_mpnn_structure_file = os.path.join(protein_mpnn_ddg_intermediates_dir, os.path.basename(pdb_path_nosubstrate))
+            shutil.copyfile(pdb_path_nosubstrate, protein_mpnn_structure_file)
+            
+            protein_mpnn_ddg_out_dir = os.path.join(output_dir, "protein_mpnn_ddg")
+            os.makedirs(protein_mpnn_ddg_out_dir, exist_ok=True)
+            
+            intermediate_basename = "prediction_interm.csv"
+            protein_mpnn_ddg_csv_interm_path = os.path.join(protein_mpnn_ddg_intermediates_dir, intermediate_basename)
+            protein_mpnn_ddg_output_prediction_path = os.path.join(protein_mpnn_ddg_out_dir, "prediction.csv")
+            
+            # Run Protein MPNN DDG
+            self.slurm_protein_mpnnddg_singularity(
+                job_name_str=f"{self.user_seq_id}_protein_mpnn_ddg",
+                email="idev@caltech.edu",
+                run_dir=protein_mpnn_ddg_intermediates_dir,
+                model_type="v_48_020",
+                input_PDB_path=protein_mpnn_structure_file,
+                output_basename=intermediate_basename,
+                conda=protein_mpnn_env
+            )
+            
+            # Parse results
+            self.parse_protein_mpnnddg_scores(
+                input_file=protein_mpnn_ddg_csv_interm_path,
+                output_file=protein_mpnn_ddg_output_prediction_path,
+                positions=mutation_positions
+            )
+            
+            results['outputs']['protein_mpnn_ddg'] = protein_mpnn_ddg_output_prediction_path
+        
+        # Run ProGen predictions
+        if 'progen' in models_to_run:
+            print("Running ProGen predictions...")
+            progen_intermediates_dir = os.path.join(intermed_dir, "progen")
+            os.makedirs(progen_intermediates_dir, exist_ok=True)
+            
+            progen_out_dir = os.path.join(output_dir, "progen")
+            os.makedirs(progen_out_dir, exist_ok=True)
+            
+            progen_output_prediction_path = os.path.join(progen_out_dir, "prediction.csv")
+            
+            # Run ProGen
+            self.slurm_progen_2_likelihood(
+                job_name_str=f"{self.user_seq_id}_progen2",
+                env=progen_env,
+                model="progen2-base",
+                progen_dir=progen_dir_path,
+                out_dir=progen_intermediates_dir
+            )
+            
+            # Parse results
+            self.parse_progen2_scores(
+                model_outputs_dir=progen_intermediates_dir,
+                output_path=progen_output_prediction_path
+            )
+            
+            results['outputs']['progen'] = progen_output_prediction_path
+        
+        # Run ESMC predictions
+        if 'esmc' in models_to_run:
+            print("Running ESMC predictions...")
+            esmc_intermediates_dir = os.path.join(intermed_dir, "esmc")
+            os.makedirs(esmc_intermediates_dir, exist_ok=True)
+            
+            esmc_out_dir = os.path.join(output_dir, "esmc")
+            os.makedirs(esmc_out_dir, exist_ok=True)
+            
+            esmc_output_prediction_path = os.path.join(esmc_out_dir, "prediction.csv")
+            
+            # Run ESMC
+            self.slurm_esmc(
+                job_name=self.user_seq_id,
+                conda_env=emc_env,
+                output_dir=esmc_intermediates_dir
+            )
+            
+            # Process results
+            esmc_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+            csv_path_list = [os.path.join(esmc_intermediates_dir, f) for f in os.listdir(esmc_intermediates_dir) if f.endswith(".csv")]
+            
+            for csv in csv_path_list:
+                csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
+                esmc_df = esmc_df.merge(csv_df, on="mutant", how="left")
+            
+            esmc_df.to_csv(esmc_output_prediction_path, index=False)
+            results['outputs']['esmc'] = esmc_output_prediction_path
+        
+        # Run ESM1B predictions
+        if 'esm1b' in models_to_run:
+            print("Running ESM1B predictions...")
+            esm1b_intermediates_dir = os.path.join(intermed_dir, "esm1b")
+            os.makedirs(esm1b_intermediates_dir, exist_ok=True)
+            
+            esm1b_out_dir = os.path.join(output_dir, "esm1b")
+            os.makedirs(esm1b_out_dir, exist_ok=True)
+            
+            esm1b_output_prediction_path = os.path.join(esm1b_out_dir, "prediction.csv")
+            
+            # Process MSAs
+            msa_intermediates_dir_list = []
+            for msa_path in [uniref_1024_msa, dmsa_1024_msa]:
+                msa_intermediates_dir = os.path.join(esm1b_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
+                os.makedirs(msa_intermediates_dir, exist_ok=True)
+                msa_intermediates_dir_list.append(msa_intermediates_dir)
+            
+            # Process results
+            msa_1b_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+            csv_path_list = []
+            for msa_intermediates_dir in msa_intermediates_dir_list:
+                csv_path = [os.path.join(msa_intermediates_dir, f) for f in os.listdir(msa_intermediates_dir) if f.endswith(".csv")]
+                csv_path_list.extend(csv_path)
+            
+            for csv in csv_path_list:
+                csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
+                msa_1b_df = msa_1b_df.merge(csv_df, on="mutant", how="left")
+            
+            msa_1b_df.to_csv(esm1b_output_prediction_path, index=False)
+            results['outputs']['esm1b'] = esm1b_output_prediction_path
+        
+        # Run Tranception predictions
+        if 'tranception' in models_to_run:
+            print("Running Tranception predictions...")
+            tranception_intermediates_dir = os.path.join(intermed_dir, "tranception")
+            os.makedirs(tranception_intermediates_dir, exist_ok=True)
+            
+            tranception_out_dir = os.path.join(output_dir, "tranception")
+            os.makedirs(tranception_out_dir, exist_ok=True)
+            
+            tranception_output_prediction_path = os.path.join(tranception_out_dir, "prediction.csv")
+            
+            # Format MSAs for Tranception
+            tranception_msa_dir_list = []
+            tranception_msa_list = []
+            tranception_weights_list = []
+            
+            for msa_path in [uniref_msa, dmsa_msa]:
+                msa_intermediates_dir = os.path.join(tranception_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
+                os.makedirs(msa_intermediates_dir, exist_ok=True)
+                
+                tranception_weights_path, tranception_msa_path = self.slurm_format_tranception_msa(
+                    job_name_str=self.user_seq_id,
+                    conda_env=tranception_env,
+                    msa_input=uniref_msa,
+                    output_dir=msa_intermediates_dir,
+                    theta=0.2,
+                    thresh_sequence_frac_gaps=0.5,
+                    thresh_focus_cols_frac_gaps=0.3
+                )
+                
+                tranception_msa_dir_list.append(msa_intermediates_dir)
+                tranception_msa_list.append(tranception_msa_path)
+                tranception_weights_list.append(tranception_weights_path)
+            
+            # Run Tranception scoring
+            for msa_dir_path, trimmed_msa_path, weights_path in zip(tranception_msa_dir_list, tranception_msa_list, tranception_weights_list):
+                self.slurm_tranception_scoring(
+                    job_name_str=self.user_seq_id,
+                    tranception_dir=tranception_bin,
+                    conda_env=tranception_env,
+                    model_checkpoint="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception/Tranception_Large",
+                    msa_path=trimmed_msa_path,
+                    msa_weights_path=weights_path,
+                    msa_start=1,
+                    msa_end=len(self.seq),
+                    out_dir=msa_dir_path
+                )
+                
+                self.slurm_tranception_autoregressive_scoring(
+                    job_name_str=self.user_seq_id,
+                    tranception_dir=tranception_bin,
+                    conda_env=tranception_env,
+                    model_checkpoint="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception/Tranception_Large",
+                    out_dir=msa_dir_path
+                )
+            
+            # Parse results
+            self.parse_tranception_outputs(tranception_msa_dir_list, tranception_output_prediction_path)
+            results['outputs']['tranception'] = tranception_output_prediction_path
+        
+        # Run GLM2 predictions
+        if 'glm2' in models_to_run:
+            print("Running GLM2 predictions...")
+            glm2_intermediates_dir = os.path.join(intermed_dir, "glm2")
+            os.makedirs(glm2_intermediates_dir, exist_ok=True)
+            
+            glm2_out_dir = os.path.join(output_dir, "glm2")
+            os.makedirs(glm2_out_dir, exist_ok=True)
+            
+            glm2_output_prediction_path = os.path.join(glm2_out_dir, "prediction.csv")
+            
+            # GLM2 input file path
+            glm2_input_file = input_files.get('glm2_input', os.path.join(input_dir, f"glm2_{self.user_seq_id}.txt"))
+            
+            # Run GLM2
+            self.slurm_glm2_embeddings(
+                job_name=self.user_seq_id,
+                conda_env=glm2_env,
+                input_path=glm2_input_file,
+                output_dir=glm2_intermediates_dir,
+                create_input=True
+            )
+            
+            # Copy prediction files
+            import glob
+            prediction_files = glob.glob(os.path.join(glm2_intermediates_dir, "prediction*"))
+            if prediction_files:
+                shutil.copy2(prediction_files[0], glm2_output_prediction_path)
+            
+            results['outputs']['glm2'] = glm2_output_prediction_path
+        
+        print(f"Pipeline completed. Results saved in: {exp_dir}")
+        print("Output files:")
+        for model, path in results['outputs'].items():
+            print(f"  {model}: {path}")
+        
+        return results
+
                         
