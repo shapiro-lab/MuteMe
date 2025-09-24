@@ -66,11 +66,42 @@ PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, 'parse_cart_ddg.py')
 
 PARSE_LIGAND_MPNN_PATH = os.path.join(BASE_DIR, 'parse_ligand_mpnn.py')
 
+
 # Helper Functions
 def write_script(script_path, script_content):
     with open(script_path, "w", newline="\n") as script_file:
         script_file.write(script_content.strip() + "\n")
     os.chmod(script_path, 0o755)  # Make it executable
+
+def submit_slurm_job(script_path, dependencies=None):
+    """
+    Submit a SLURM job and return the job ID.
+    
+    Parameters
+    ----------
+    script_path : str
+        Path to the SLURM script file
+    dependencies : list, optional
+        List of job IDs that this job depends on
+        
+    Returns
+    -------
+    int
+        The job ID of the submitted job
+    """
+    cmd = ["sbatch"]
+    if dependencies:
+        dep_str = "afterok:" + ":".join(map(str, dependencies))
+        cmd.extend(["--dependency", dep_str])
+    cmd.append(script_path)
+    
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"Failed to submit job: {result.stderr}")
+    
+    # Extract job ID from output like "Submitted batch job 12345"
+    job_id = int(result.stdout.strip().split()[-1])
+    return job_id
 
 def log_softmax_group(x):
     tensor = torch.tensor(x.values, dtype=torch.float32)
@@ -522,7 +553,7 @@ class MuteMe():
         return file_idx_list, file_paths_list
 
     
-    def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, rosetta_bin, input_PDB_path, iterations, mutation_file, frag_nbrs):
+    def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, rosetta_bin, input_PDB_path, iterations, mutation_file, frag_nbrs, dependencies=None):
         """Takes in a batch of cartesian ddg jobs and submits them to SLURM.
         Parameters
         ----------
@@ -542,12 +573,14 @@ class MuteMe():
             Path to the mutation file containing the mutations to be applied.
         frag_nbrs : int
             Number of fragment neighbors to consider.
+        dependencies : list, optional
+            List of job IDs that this job depends on.
         
         
         Returns
         -------
-        str
-            Path to the submitted SLURM script."""
+        int
+            The job ID of the submitted job."""
 
         job_name=f"franz_cartddg_{job_name_str}"
 
@@ -606,12 +639,27 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
 
-        return slurm_script_path
-
-    def slurm_post_process_calc_ddg(self, job_name_str, ddg_files_dir, output_path ):
-        """Parse the ddg files and calculate ddg values"""
+    def slurm_post_process_calc_ddg(self, job_name_str, ddg_files_dir, output_path, dependencies=None):
+        """Parse the ddg files and calculate ddg values
+        
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        ddg_files_dir : str
+            Directory containing the ddg files to process.
+        output_path : str
+            Path where the output file will be saved.
+        dependencies : list, optional
+            List of job IDs that this job depends on.
+            
+        Returns
+        -------
+        int
+            The job ID of the submitted job."""
 
         job_name=f"process_franz_cartddg_{job_name_str}"
 
@@ -646,11 +694,31 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
     
-    def slurm_esmc(self, job_name, conda_env, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT):
+    def slurm_esmc(self, job_name, conda_env, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT, dependencies=None):
+        """Submit ESMC job to SLURM.
+        
+        Parameters
+        ----------
+        job_name : str
+            Name for the job.
+        conda_env : str
+            Conda environment to activate.
+        output_dir : str
+            Directory for output files.
+        model : str, default "esmc_600m"
+            ESMC model to use.
+        predict_script : str, default ESMC_PYTHON_SCRIPT
+            Path to the prediction script.
+        dependencies : list, optional
+            List of job IDs that this job depends on.
+            
+        Returns
+        -------
+        int
+            The job ID of the submitted job."""
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
@@ -691,9 +759,8 @@ class MuteMe():
             script_file.write(slurm_script.strip() + "\n")  # Strip any leading/trailing spaces & ensure a final newline
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
     
     def parse_esmc_scores(self, esmc_intermediates_dir, esmc_output_prediction_path):
         """Parse the ESMC scores and save to a file.
@@ -724,8 +791,32 @@ class MuteMe():
         esmc_esmc_df[non_logp_cols]
 
 
-    def slurm_protein_mpnnddg_singularity(self, job_name_str, email, run_dir, model_type, input_PDB_path, output_basename, conda):
-        """Takes in a batch of"""
+    def slurm_protein_mpnnddg_singularity(self, job_name_str, email, run_dir, model_type, input_PDB_path, output_basename, conda, dependencies=None):
+        """Takes in a batch of protein MPNN DDG jobs and submits them to SLURM.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        email : str
+            Email address for notifications.
+        run_dir : str
+            Directory where the job will run.
+        model_type : str
+            Type of model to use.
+        input_PDB_path : str
+            Path to the input PDB file.
+        output_basename : str
+            Base name for output files.
+        conda : str
+            Conda environment to activate.
+        dependencies : list, optional
+            List of job IDs that this job depends on.
+            
+        Returns
+        -------
+        int
+            The job ID of the submitted job."""
 
         job_name=f"protein_mpnn_ddg_{job_name_str}"
 
@@ -771,9 +862,8 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
     
     def parse_protein_mpnnddg_scores(self, input_file, output_file, positions=None, score_title="protein_mpnn"):
         """Parse the protein mpnn ddg scores and save to a file.
@@ -855,9 +945,8 @@ class MuteMe():
             script_file.write(slurm_script)
  
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
     
     def parse_ligand_mpnn_scores(self, ligand_mpnn_intermediates_dir, output_file, positions=None, protein_seq=None, score_title="ligand_mpnn"):
         """Parse the ligand mpnn scores and save to a file.
@@ -910,27 +999,33 @@ class MuteMe():
         return 
 
 
-    def slurm_progen_2_likelihood(self, job_name_str, env, model, progen_dir, out_dir):
+    def slurm_progen_2_likelihood(self, job_name_str, env, model, progen_dir, out_dir, dependencies=None):
         """ Function to submit a SLURM job for scoring mutants using Progen2 likelihood model.
         Parameters
         ----------
         job_name_str : str
             String to be included in the job name for identification.
+        env : str
+            Conda environment to activate.
         model : str
             Name of Progen2 model.
         progen_dir : str
             Directory where the Progen2 scripts are located.
         out_dir : str
             Directory where the output files will be saved.
+        dependencies : list, optional
+            List of job IDs that this job depends on.
 
         Returns
         -------
-        None 
+        list
+            List of job IDs for all submitted jobs
         """
         progen2_scores_dir = os.path.join(out_dir, "individual_scores")
         os.makedirs(progen2_scores_dir, exist_ok=True)
 
         progen2_likelihood_py = os.path.join(progen_dir, "likelihood.py")
+        job_ids = []
         # loop through the mutants to score.
         for index, row in self.dms_input.iterrows():
             context = row['mutated_sequence']
@@ -962,9 +1057,10 @@ class MuteMe():
                 script_file.write(slurm_script)
 
             # Submit the SLURM job
-            subprocess.run(["sbatch", slurm_script_path])
+            job_id = submit_slurm_job(slurm_script_path, dependencies)
+            job_ids.append(job_id)
 
-        return
+        return job_ids
     
     def parse_progen2_scores(self, model_outputs_dir, output_path):
         """Parse the Progen2 scores and save to a file.
@@ -1034,11 +1130,10 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
     
-    def slurm_format_tranception_msa(self, job_name_str, conda_env, msa_input, output_dir, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3):
+    def slurm_format_tranception_msa(self, job_name_str, conda_env, msa_input, output_dir, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3, dependencies=None):
         job_name=f"tranception_msa_format_{job_name_str}"
 
         base_name = os.path.basename(msa_input).replace('.a3m', '')
@@ -1074,11 +1169,10 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return weights_path, output_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return weights_path, output_path, job_id
     
-    def slurm_tranception_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6):
+    def slurm_tranception_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6, dependencies=None):
         job_name=f"tranception_scoring_{job_name_str}"
         script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
         dms_dir = os.path.dirname(self.dms_input_path)
@@ -1127,11 +1221,10 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
     
-    def slurm_tranception_autoregressive_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, out_dir):
+    def slurm_tranception_autoregressive_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, out_dir, dependencies=None):
         job_name=f"tranception_scoring_{job_name_str}"
         script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
         dms_dir = os.path.dirname(self.dms_input_path)
@@ -1167,9 +1260,8 @@ class MuteMe():
             script_file.write(slurm_script)
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
 
     def parse_tranception_outputs(self, traception_msa_dir_list, output_path):  
         dms_input_df=pd.read_csv(self.dms_input_path)
@@ -1250,9 +1342,8 @@ class MuteMe():
             script_file.write(slurm_script.strip() + "\n")  # Strip any leading/trailing spaces & ensure a final newline
 
         # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return slurm_script_path
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
 
 
     # the following functions are used to modify the sequence to ensure that the TIS is out-of-frame and has the lowest efficiency possible
@@ -1530,7 +1621,7 @@ class MuteMe():
             self.error_list.append(error_message) # Append error message to error_list
             warnings.warn(error_message)
  
-    def run_renilla_luciferase_pipeline(self, exp_dir=None, run_models=None, run_type="slurm"):
+    def run_renilla_luciferase_pipeline(self, exp_dir=None, run_models=None, run_type="slurm", environment_paths=None):
         """
         Orchestrates the complete Renilla luciferase mutation prediction pipeline.
         
@@ -1547,6 +1638,11 @@ class MuteMe():
             Options: ['rosetta', 'ligand_mpnn', 'protein_mpnn_ddg', 'progen', 'esmc', 'esm1b', 'tranception', 'glm2']
         run_type : str, default "slurm"
             Type of execution. Options: "slurm" or "local"
+        environment_paths : dict, optional
+            Dictionary containing paths to environments and packages. If None, uses default paths.
+            Keys: 'rosetta_bin_path', 'ligand_mpnn_env', 'ligand_mpnn_bin', 'protein_mpnn_env',
+                  'progen_dir_path', 'progen_env', 'emc_env', 'esmfold_env', 'tranception_bin',
+                  'tranception_env', 'glm2_env'
             
         Returns
         -------
@@ -1580,18 +1676,32 @@ class MuteMe():
         else:
             models_to_run = [model for model in run_models if model in all_models]
         
-        # Environment and path definitions
-        rosetta_bin_path = "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin"
-        ligand_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/ligandmpnn_env"
-        ligand_mpnn_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN"
-        protein_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/proteinmpnn_ddg"
-        progen_dir_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2"
-        progen_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env"
-        emc_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env"
-        esmfold_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold"
-        tranception_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception"
-        tranception_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/tranception_env"
-        glm2_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/glm2_env"
+        # Environment and path definitions - use provided paths or defaults
+        if environment_paths is None:
+            environment_paths = {}
+        
+        rosetta_bin_path = environment_paths.get('rosetta_bin_path', 
+            "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin")
+        ligand_mpnn_env = environment_paths.get('ligand_mpnn_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/ligandmpnn_env")
+        ligand_mpnn_bin = environment_paths.get('ligand_mpnn_bin', 
+            "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN")
+        protein_mpnn_env = environment_paths.get('protein_mpnn_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/proteinmpnn_ddg")
+        progen_dir_path = environment_paths.get('progen_dir_path', 
+            "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2")
+        progen_env = environment_paths.get('progen_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env")
+        emc_env = environment_paths.get('emc_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env")
+        esmfold_env = environment_paths.get('esmfold_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold")
+        tranception_bin = environment_paths.get('tranception_bin', 
+            "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception")
+        tranception_env = environment_paths.get('tranception_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/tranception_env")
+        glm2_env = environment_paths.get('glm2_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/glm2_env")
         
         # Input file paths
         fasta_path = os.path.join(input_dir, "P27652_renilla_luc_nt.fa")
@@ -1795,7 +1905,7 @@ class MuteMe():
             esmc_output_prediction_path = os.path.join(esmc_out_dir, "prediction.csv")
             
             # Run ESMC
-            self.slurm_esmc(
+            esmc_job_id = self.slurm_esmc(
                 job_name=self.user_seq_id,
                 conda_env=emc_env,
                 output_dir=esmc_intermediates_dir
@@ -1859,12 +1969,13 @@ class MuteMe():
             tranception_msa_dir_list = []
             tranception_msa_list = []
             tranception_weights_list = []
+            tranception_format_job_ids = []
             
             for msa_path in [uniref_msa, dmsa_msa]:
                 msa_intermediates_dir = os.path.join(tranception_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
                 os.makedirs(msa_intermediates_dir, exist_ok=True)
                 
-                tranception_weights_path, tranception_msa_path = self.slurm_format_tranception_msa(
+                tranception_weights_path, tranception_msa_path, format_job_id = self.slurm_format_tranception_msa(
                     job_name_str=self.user_seq_id,
                     conda_env=tranception_env,
                     msa_input=uniref_msa,
@@ -1877,10 +1988,13 @@ class MuteMe():
                 tranception_msa_dir_list.append(msa_intermediates_dir)
                 tranception_msa_list.append(tranception_msa_path)
                 tranception_weights_list.append(tranception_weights_path)
+                tranception_format_job_ids.append(format_job_id)
             
             # Run Tranception scoring
-            for msa_dir_path, trimmed_msa_path, weights_path in zip(tranception_msa_dir_list, tranception_msa_list, tranception_weights_list):
-                self.slurm_tranception_scoring(
+            tranception_scoring_job_ids = []
+            for i, (msa_dir_path, trimmed_msa_path, weights_path) in enumerate(zip(tranception_msa_dir_list, tranception_msa_list, tranception_weights_list)):
+                # Scoring depends on the corresponding format job
+                scoring_job_id = self.slurm_tranception_scoring(
                     job_name_str=self.user_seq_id,
                     tranception_dir=tranception_bin,
                     conda_env=tranception_env,
@@ -1889,15 +2003,19 @@ class MuteMe():
                     msa_weights_path=weights_path,
                     msa_start=1,
                     msa_end=len(self.seq),
-                    out_dir=msa_dir_path
+                    out_dir=msa_dir_path,
+                    dependencies=[tranception_format_job_ids[i]]
                 )
+                tranception_scoring_job_ids.append(scoring_job_id)
                 
+                # Autoregressive scoring depends on the regular scoring job
                 self.slurm_tranception_autoregressive_scoring(
                     job_name_str=self.user_seq_id,
                     tranception_dir=tranception_bin,
                     conda_env=tranception_env,
                     model_checkpoint="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception/Tranception_Large",
-                    out_dir=msa_dir_path
+                    out_dir=msa_dir_path,
+                    dependencies=[scoring_job_id]
                 )
             
             # Parse results
@@ -1940,9 +2058,26 @@ class MuteMe():
         return results 
 
     def run_mutation_prediction_pipeline(self, exp_dir=None, run_models=None, run_type="slurm", 
-                                       input_files=None, mutation_positions=None, amino_acid_to_mutate="M"):
+                                       input_files=None, mutation_positions=None, amino_acid_to_mutate="M",
+                                       environment_paths=None):
         """
         Orchestrates a complete mutation prediction pipeline for any protein.
+        
+        Example usage with custom environment paths:
+        environment_paths = {
+            'rosetta_bin_path': '/path/to/rosetta/bin',
+            'ligand_mpnn_env': '/path/to/ligandmpnn/env',
+            'ligand_mpnn_bin': '/path/to/LigandMPNN',
+            'protein_mpnn_env': '/path/to/proteinmpnn/env',
+            'progen_dir_path': '/path/to/progen',
+            'progen_env': '/path/to/progen/env',
+            'emc_env': '/path/to/esmc/env',
+            'esmfold_env': '/path/to/esmfold/env',
+            'tranception_bin': '/path/to/Tranception',
+            'tranception_env': '/path/to/tranception/env',
+            'glm2_env': '/path/to/glm2/env'
+        }
+        muteme.run_mutation_prediction_pipeline(environment_paths=environment_paths)
         
         This function runs all prediction models for protein mutations,
         including Rosetta Cart ddG, LigandMPNN, Protein MPNN DDG, ProGen, ESMC,
@@ -1965,6 +2100,11 @@ class MuteMe():
             List of 0-indexed positions to mutate. If None, finds all positions of amino_acid_to_mutate.
         amino_acid_to_mutate : str, default "M"
             Amino acid to mutate. Only used if mutation_positions is None.
+        environment_paths : dict, optional
+            Dictionary containing paths to environments and packages. If None, uses default paths.
+            Keys: 'rosetta_bin_path', 'ligand_mpnn_env', 'ligand_mpnn_bin', 'protein_mpnn_env',
+                  'progen_dir_path', 'progen_env', 'emc_env', 'esmfold_env', 'tranception_bin',
+                  'tranception_env', 'glm2_env'
             
         Returns
         -------
@@ -1998,19 +2138,33 @@ class MuteMe():
         else:
             models_to_run = [model for model in run_models if model in all_models]
         
-        # Environment and path definitions
-        rosetta_bin_path = "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin"
-        ligand_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/ligandmpnn_env"
-        ligand_mpnn_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN"
-        protein_mpnn_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/proteinmpnn_ddg"
-        progen_dir_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2"
-        progen_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env"
-        emc_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env"
-        esmfold_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold"
-        tranception_bin = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception"
-        tranception_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/tranception_env"
-        glm2_env = "/central/groups/shapirolab/idev/installs/miniconda3/envs/glm2_env"
+        # Environment and path definitions - use provided paths or defaults
+        if environment_paths is None:
+            environment_paths = {}
         
+        rosetta_bin_path = environment_paths.get('rosetta_bin_path', 
+            "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin")
+        ligand_mpnn_env = environment_paths.get('ligand_mpnn_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/ligandmpnn_env")
+        ligand_mpnn_bin = environment_paths.get('ligand_mpnn_bin', 
+            "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN")
+        protein_mpnn_env = environment_paths.get('protein_mpnn_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/proteinmpnn_ddg")
+        progen_dir_path = environment_paths.get('progen_dir_path', 
+            "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2")
+        progen_env = environment_paths.get('progen_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env")
+        emc_env = environment_paths.get('emc_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env")
+        esmfold_env = environment_paths.get('esmfold_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold")
+        tranception_bin = environment_paths.get('tranception_bin', 
+            "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception")
+        tranception_env = environment_paths.get('tranception_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/tranception_env")
+        glm2_env = environment_paths.get('glm2_env', 
+            "/central/groups/shapirolab/idev/installs/miniconda3/envs/glm2_env")
+        # Put them in the config file
         # Input file paths - use provided files or default naming
         if input_files is None:
             input_files = {}
@@ -2026,17 +2180,17 @@ class MuteMe():
         uniref_1024_msa = input_files.get('uniref_1024_msa', os.path.join(input_dir, "colabfold_uniref_diverse_1024_lowercase_removed.a3m"))
         dmsa_1024_msa = input_files.get('dmsa_1024_msa', os.path.join(input_dir, "dMSA_diverse_1024_lowercase_removed.a3m"))
         
-        # Structure preparation
+        # Structure preparation # Should be a done by user
         pdb_path_nosubstrate = os.path.join(intermed_dir, f"{self.user_seq_id}_nosubstrate_prediction.pdb")
         pdb_path_substrate = os.path.join(intermed_dir, f"{self.user_seq_id}_substrate_prediction.pdb")
         
-        # Convert mmCIF to PDB
+        # Convert mmCIF to PDB # Should be a done by user
         if os.path.exists(mmcif_path_nosubstrate):
             convert_cif_to_pdb(input_cif_path=mmcif_path_nosubstrate, output_pdb_path=pdb_path_nosubstrate)
         if os.path.exists(mmcif_path_substrate):
             convert_cif_to_pdb(input_cif_path=mmcif_path_substrate, output_pdb_path=pdb_path_substrate)
         
-        # Relax the no substrate PDB for Rosetta modeling
+        # Relax the no substrate PDB for Rosetta modeling # Should be a done by user
         relax_pdb_path_nosubstrate = os.path.join(intermed_dir, f"{self.user_seq_id}_nosubstrate_prediction_0001.pdb")
         
         # Prepare nucleotide sequence and create DMS input
@@ -2057,7 +2211,7 @@ class MuteMe():
         
         print(f"Positions to mutate ({amino_acid_to_mutate}): {mutation_positions}")
         
-        # Make DMS input file
+        # Make DMS input file # Should be a done by user
         dms_input_path = os.path.join(intermed_dir, "dms_input.csv")
         self.make_dms_input(mutation_positions, save_path=dms_input_path)
         
@@ -2072,7 +2226,8 @@ class MuteMe():
             'amino_acid_mutated': amino_acid_to_mutate,
             'outputs': {}
         }
-        
+        # Split it up into run jobs and parse jobs - run sections: curate the inputs, make the directories | parse sections:
+        # the compiling thing - based on the dependencies | transception has two
         # Run Rosetta Cart ddG predictions
         if 'rosetta' in models_to_run:
             print("Running Rosetta Cart ddG predictions...")
@@ -2092,8 +2247,9 @@ class MuteMe():
             mut_file_idx_list, mut_file_paths_list = self.write_ddg_monomer_mut_files(output_dir=mut_file_dir, z=1)
             
             # Submit Rosetta jobs
+            rosetta_job_ids = []
             for i, mut_file_i in zip(mut_file_idx_list, mut_file_paths_list):
-                self.slurm_franz_cartddg(
+                job_id = self.slurm_franz_cartddg(
                     job_name_str=f"{self.user_seq_id}_DSM_cart_ddg",
                     batch=i,
                     cart_out_dir=rosetta_raw_dir,
@@ -2103,12 +2259,14 @@ class MuteMe():
                     mutation_file=mut_file_i,
                     frag_nbrs=2
                 )
+                rosetta_job_ids.append(job_id)
             
-            # Compile predictions
+            # Compile predictions (depends on all Rosetta jobs)
             self.slurm_post_process_calc_ddg(
                 job_name_str="cartddg_compile",
                 ddg_files_dir=rosetta_raw_dir,
-                output_path=os.path.join(rosetta_compiled_dir, "prediction.csv")
+                output_path=os.path.join(rosetta_compiled_dir, "prediction.csv"),
+                dependencies=rosetta_job_ids
             )
             
             results['outputs']['rosetta'] = os.path.join(rosetta_compiled_dir, "prediction.csv")
@@ -2129,7 +2287,7 @@ class MuteMe():
             ligand_mpnn_prediction_path = os.path.join(ligand_mpnn_out_dir, "prediction.csv")
             
             # Run LigandMPNN
-            self.slurm_ligand_mpnn(
+            ligand_mpnn_job_id = self.slurm_ligand_mpnn(
                 job_name_str=self.user_seq_id,
                 outdir=ligand_mpnn_intermediates_dir,
                 package_bin=ligand_mpnn_bin,
@@ -2140,7 +2298,7 @@ class MuteMe():
                 no_batches=10
             )
             
-            # Consolidate predictions
+            # Consolidate predictions (runs locally after job completes)
             self.parse_ligand_mpnn_scores(
                 input_file=ligand_mpnn_pt_interm_path,
                 output_file=ligand_mpnn_prediction_path,
@@ -2166,7 +2324,7 @@ class MuteMe():
             protein_mpnn_ddg_output_prediction_path = os.path.join(protein_mpnn_ddg_out_dir, "prediction.csv")
             
             # Run Protein MPNN DDG
-            self.slurm_protein_mpnnddg_singularity(
+            protein_mpnn_job_id = self.slurm_protein_mpnnddg_singularity(
                 job_name_str=f"{self.user_seq_id}_protein_mpnn_ddg",
                 email="idev@caltech.edu",
                 run_dir=protein_mpnn_ddg_intermediates_dir,
@@ -2176,7 +2334,7 @@ class MuteMe():
                 conda=protein_mpnn_env
             )
             
-            # Parse results
+            # Parse results (runs locally after job completes)
             self.parse_protein_mpnnddg_scores(
                 input_file=protein_mpnn_ddg_csv_interm_path,
                 output_file=protein_mpnn_ddg_output_prediction_path,
@@ -2197,7 +2355,7 @@ class MuteMe():
             progen_output_prediction_path = os.path.join(progen_out_dir, "prediction.csv")
             
             # Run ProGen
-            self.slurm_progen_2_likelihood(
+            progen_job_ids = self.slurm_progen_2_likelihood(
                 job_name_str=f"{self.user_seq_id}_progen2",
                 env=progen_env,
                 model="progen2-base",
@@ -2205,7 +2363,7 @@ class MuteMe():
                 out_dir=progen_intermediates_dir
             )
             
-            # Parse results
+            # Parse results (runs locally after all ProGen jobs complete)
             self.parse_progen2_scores(
                 model_outputs_dir=progen_intermediates_dir,
                 output_path=progen_output_prediction_path
@@ -2225,7 +2383,7 @@ class MuteMe():
             esmc_output_prediction_path = os.path.join(esmc_out_dir, "prediction.csv")
             
             # Run ESMC
-            self.slurm_esmc(
+            esmc_job_id = self.slurm_esmc(
                 job_name=self.user_seq_id,
                 conda_env=emc_env,
                 output_dir=esmc_intermediates_dir
@@ -2289,12 +2447,13 @@ class MuteMe():
             tranception_msa_dir_list = []
             tranception_msa_list = []
             tranception_weights_list = []
+            tranception_format_job_ids = []
             
             for msa_path in [uniref_msa, dmsa_msa]:
                 msa_intermediates_dir = os.path.join(tranception_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
                 os.makedirs(msa_intermediates_dir, exist_ok=True)
                 
-                tranception_weights_path, tranception_msa_path = self.slurm_format_tranception_msa(
+                tranception_weights_path, tranception_msa_path, format_job_id = self.slurm_format_tranception_msa(
                     job_name_str=self.user_seq_id,
                     conda_env=tranception_env,
                     msa_input=uniref_msa,
@@ -2307,10 +2466,13 @@ class MuteMe():
                 tranception_msa_dir_list.append(msa_intermediates_dir)
                 tranception_msa_list.append(tranception_msa_path)
                 tranception_weights_list.append(tranception_weights_path)
-            
+                tranception_format_job_ids.append(format_job_id)
+            # make tranception scoring dependent on the previous function - only tranception_scoring is dependent
             # Run Tranception scoring
-            for msa_dir_path, trimmed_msa_path, weights_path in zip(tranception_msa_dir_list, tranception_msa_list, tranception_weights_list):
-                self.slurm_tranception_scoring(
+            tranception_scoring_job_ids = []
+            for i, (msa_dir_path, trimmed_msa_path, weights_path) in enumerate(zip(tranception_msa_dir_list, tranception_msa_list, tranception_weights_list)):
+                # Scoring depends on the corresponding format job
+                scoring_job_id = self.slurm_tranception_scoring(
                     job_name_str=self.user_seq_id,
                     tranception_dir=tranception_bin,
                     conda_env=tranception_env,
@@ -2319,15 +2481,19 @@ class MuteMe():
                     msa_weights_path=weights_path,
                     msa_start=1,
                     msa_end=len(self.seq),
-                    out_dir=msa_dir_path
+                    out_dir=msa_dir_path,
+                    dependencies=[tranception_format_job_ids[i]]
                 )
+                tranception_scoring_job_ids.append(scoring_job_id)
                 
+                # Autoregressive scoring depends on the regular scoring job
                 self.slurm_tranception_autoregressive_scoring(
                     job_name_str=self.user_seq_id,
                     tranception_dir=tranception_bin,
                     conda_env=tranception_env,
                     model_checkpoint="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception/Tranception_Large",
-                    out_dir=msa_dir_path
+                    out_dir=msa_dir_path,
+                    # dependencies=[scoring_job_id]
                 )
             
             # Parse results
@@ -2349,7 +2515,7 @@ class MuteMe():
             glm2_input_file = input_files.get('glm2_input', os.path.join(input_dir, f"glm2_{self.user_seq_id}.txt"))
             
             # Run GLM2
-            self.slurm_glm2_embeddings(
+            glm2_job_id = self.slurm_glm2_embeddings(
                 job_name=self.user_seq_id,
                 conda_env=glm2_env,
                 input_path=glm2_input_file,
@@ -2371,5 +2537,14 @@ class MuteMe():
             print(f"  {model}: {path}")
         
         return results
+
+        # for models that submit many jobs, implement a sleep timer/checker -> for Rosetta it'd submit 10 at a time and sleep in between
+        # Rosetta and Progen -> both launch a bunch of jobs 
+
+
+        # config and util file - example of DeepMSA | command headers
+        # protein gen OCtober 1st - streamline
+
+
 
                         
