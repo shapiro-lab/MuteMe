@@ -131,6 +131,22 @@ def convert_cif_to_pdb(input_cif_path, output_pdb_path):
     except Exception as e:
         print(f"Error during conversion: {e}")
 
+def copy_pdb_file(input_pdb_path, output_pdb_path):
+    """
+    Copies a PDB file to the output location.
+
+    Args:
+        input_pdb_path (str): Path to the input PDB file.
+        output_pdb_path (str): Path to the output PDB file.
+    """
+    try:
+        import shutil
+        shutil.copy2(input_pdb_path, output_pdb_path)
+        print(f"Successfully copied {input_pdb_path} to {output_pdb_path}")
+        
+    except Exception as e:
+        print(f"Error during copy: {e}")
+
 def slurm_franz_relax(job_name_str, relax_out_dir, rosetta_bin, input_PDB_path, relax_xml_path=ROSETTA_RELAX_XML_PATH, num_cyc=200):
     """Takes in a batch of"""
 
@@ -891,8 +907,72 @@ class MuteMe():
 
         return
     
+    def slurm_parse_protein_mpnnddg(self, job_name_str, input_file, output_file, positions=None, dependencies=None):
+        """Submit a SLURM job to parse Protein MPNN DDG scores.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            Base name for the job
+        input_file : str
+            Path to the input CSV file
+        output_file : str
+            Path for the output prediction file
+        positions : list, optional
+            List of mutation positions to process
+        dependencies : list, optional
+            List of job IDs this job depends on
+            
+        Returns
+        -------
+        int
+            Job ID of the submitted parsing job
+        """
+        job_name = f"parse_protein_mpnn_ddg_{job_name_str}"
+        
+        # Create SLURM script for parsing
+        script_content = f"""#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --output={os.path.dirname(input_file)}/parse_protein_mpnn_ddg_%j.out
+#SBATCH --error={os.path.dirname(input_file)}/parse_protein_mpnn_ddg_%j.err
+#SBATCH --time=01:00:00
+#SBATCH --partition=expansion
+#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
 
-    def slurm_ligand_mpnn(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10):
+# Activate conda environment
+source ~/.bashrc
+conda activate cloning_sandbox
+
+# Run parsing
+python -c "
+import sys
+sys.path.append('/resnick/groups/shapirolab/jkwon/MuteMe/muteme')
+from muteme import MuteMe
+import os
+
+# Create MuteMe instance (minimal setup for parsing)
+muteme = MuteMe(user_seq_id='{self.user_seq_id}', user_seq='{self.seq}')
+
+# Parse Protein MPNN DDG scores
+muteme.parse_protein_mpnnddg_scores(
+    input_file='{input_file}',
+    output_file='{output_file}',
+    positions={positions}
+)
+print('Protein MPNN DDG parsing completed successfully')
+"
+"""
+        
+        slurm_script_path = os.path.join(os.path.dirname(input_file), f"{job_name}.sh")
+        with open(slurm_script_path, 'w') as script_file:
+            script_file.write(script_content.strip() + "\n")
+        os.chmod(slurm_script_path, 0o755)
+        
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
+
+    def slurm_ligand_mpnn(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10, dependencies=None):
         """Takes in a batch of"""
 
         job_name=f"ligand_mpnn_{job_name_str}"
@@ -998,6 +1078,70 @@ class MuteMe():
 
         return 
 
+    def slurm_parse_ligand_mpnn(self, job_name_str, ligand_mpnn_intermediates_dir, output_file, positions=None, dependencies=None):
+        """Submit a SLURM job to parse LigandMPNN scores.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            Base name for the job
+        ligand_mpnn_intermediates_dir : str
+            Directory containing LigandMPNN intermediate files
+        output_file : str
+            Path for the output prediction file
+        positions : list, optional
+            List of mutation positions to process
+        dependencies : list, optional
+            List of job IDs this job depends on
+            
+        Returns
+        -------
+        int
+            Job ID of the submitted parsing job
+        """
+        job_name = f"parse_ligand_mpnn_{job_name_str}"
+        
+        # Create SLURM script for parsing
+        script_content = f"""#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --output={ligand_mpnn_intermediates_dir}/parse_ligand_mpnn_%j.out
+#SBATCH --error={ligand_mpnn_intermediates_dir}/parse_ligand_mpnn_%j.err
+#SBATCH --time=01:00:00
+#SBATCH --partition=expansion
+#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
+
+# Activate conda environment
+source ~/.bashrc
+conda activate cloning_sandbox
+
+# Run parsing
+python -c "
+import sys
+sys.path.append('/resnick/groups/shapirolab/jkwon/MuteMe/muteme')
+from muteme import MuteMe
+import os
+
+# Create MuteMe instance (minimal setup for parsing)
+muteme = MuteMe(user_seq_id='{self.user_seq_id}', user_seq='{self.seq}')
+
+# Parse LigandMPNN scores
+muteme.parse_ligand_mpnn_scores(
+    ligand_mpnn_intermediates_dir='{ligand_mpnn_intermediates_dir}',
+    output_file='{output_file}',
+    positions={positions}
+)
+print('LigandMPNN parsing completed successfully')
+"
+"""
+        
+        slurm_script_path = os.path.join(ligand_mpnn_intermediates_dir, f"{job_name}.sh")
+        with open(slurm_script_path, 'w') as script_file:
+            script_file.write(script_content.strip() + "\n")
+        os.chmod(slurm_script_path, 0o755)
+        
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
 
     def slurm_progen_2_likelihood(self, job_name_str, env, model, progen_dir, out_dir, dependencies=None):
         """ Function to submit a SLURM job for scoring mutants using Progen2 likelihood model.
@@ -1081,8 +1225,206 @@ class MuteMe():
 
         return 
 
+    def slurm_parse_progen2(self, job_name_str, model_outputs_dir, output_path, dependencies=None):
+        """Submit a SLURM job to parse ProGen2 scores.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            Base name for the job
+        model_outputs_dir : str
+            Directory containing ProGen2 model output files
+        output_path : str
+            Path for the output prediction file
+        dependencies : list, optional
+            List of job IDs this job depends on
+            
+        Returns
+        -------
+        int
+            Job ID of the submitted parsing job
+        """
+        job_name = f"parse_progen2_{job_name_str}"
+        
+        # Create SLURM script for parsing
+        script_content = f"""#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --output={model_outputs_dir}/parse_progen2_%j.out
+#SBATCH --error={model_outputs_dir}/parse_progen2_%j.err
+#SBATCH --time=01:00:00
+#SBATCH --partition=expansion
+#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
 
-    def slurm_esm_msa_1b_scoring(self, job_name_str, conda_env, msa_path, out_dir, model="esm_msa1b_t12_100M_UR50S", strategy="masked-marginals",  mut_col="mutant", msa_int=1024, offset=1):
+# Activate conda environment
+source ~/.bashrc
+conda activate cloning_sandbox
+
+# Run parsing
+python -c "
+import sys
+sys.path.append('/resnick/groups/shapirolab/jkwon/MuteMe/muteme')
+from muteme import MuteMe
+import os
+
+# Create MuteMe instance (minimal setup for parsing)
+muteme = MuteMe(user_seq_id='{self.user_seq_id}', user_seq='{self.seq}')
+
+# Parse ProGen2 scores
+muteme.parse_progen2_scores(
+    model_outputs_dir='{model_outputs_dir}',
+    output_path='{output_path}'
+)
+print('ProGen2 parsing completed successfully')
+"
+"""
+        
+        slurm_script_path = os.path.join(model_outputs_dir, f"{job_name}.sh")
+        with open(slurm_script_path, 'w') as script_file:
+            script_file.write(script_content.strip() + "\n")
+        os.chmod(slurm_script_path, 0o755)
+        
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
+
+    def slurm_process_esmc(self, job_name_str, esmc_intermediates_dir, esmc_output_prediction_path, dependencies=None):
+        """Submit a SLURM job to process ESMC results.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            Base name for the job
+        esmc_intermediates_dir : str
+            Directory containing ESMC intermediate files
+        esmc_output_prediction_path : str
+            Path for the output prediction file
+        dependencies : list, optional
+            List of job IDs this job depends on
+            
+        Returns
+        -------
+        int
+            Job ID of the submitted processing job
+        """
+        job_name = f"process_esmc_{job_name_str}"
+        
+        # Create SLURM script for processing
+        script_content = f"""#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --output={esmc_intermediates_dir}/process_esmc_%j.out
+#SBATCH --error={esmc_intermediates_dir}/process_esmc_%j.err
+#SBATCH --time=01:00:00
+#SBATCH --partition=expansion
+#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
+
+# Activate conda environment
+source ~/.bashrc
+conda activate cloning_sandbox
+
+# Run processing
+python -c "
+import sys
+sys.path.append('/resnick/groups/shapirolab/jkwon/MuteMe/muteme')
+from muteme import MuteMe
+import pandas as pd
+import os
+
+# Create MuteMe instance (minimal setup for processing)
+muteme = MuteMe(user_seq_id='{self.user_seq_id}', user_seq='{self.seq}')
+
+# Process ESMC results
+esmc_df = pd.read_csv(muteme.dms_input_path)[['mutant']]
+csv_path_list = [os.path.join('{esmc_intermediates_dir}', f) for f in os.listdir('{esmc_intermediates_dir}') if f.endswith('.csv')]
+
+for csv in csv_path_list:
+    csv_df = pd.read_csv(csv, index_col=False).drop(columns=['position_1_idx'])
+    esmc_df = esmc_df.merge(csv_df, on='mutant', how='left')
+
+esmc_df.to_csv('{esmc_output_prediction_path}', index=False)
+print('ESMC processing completed successfully')
+"
+"""
+        
+        slurm_script_path = os.path.join(esmc_intermediates_dir, f"{job_name}.sh")
+        with open(slurm_script_path, 'w') as script_file:
+            script_file.write(script_content.strip() + "\n")
+        os.chmod(slurm_script_path, 0o755)
+        
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
+
+    def slurm_process_esm1b(self, job_name_str, msa_intermediates_dir_list, esm1b_output_prediction_path, dependencies=None):
+        """Submit a SLURM job to process ESM1B results.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            Base name for the job
+        msa_intermediates_dir_list : list
+            List of directories containing ESM1B intermediate files
+        esm1b_output_prediction_path : str
+            Path for the output prediction file
+        dependencies : list, optional
+            List of job IDs this job depends on
+            
+        Returns
+        -------
+        int
+            Job ID of the submitted processing job
+        """
+        job_name = f"process_esm1b_{job_name_str}"
+        
+        # Create SLURM script for processing
+        script_content = f"""#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --output={os.path.dirname(esm1b_output_prediction_path)}/process_esm1b_%j.out
+#SBATCH --error={os.path.dirname(esm1b_output_prediction_path)}/process_esm1b_%j.err
+#SBATCH --time=01:00:00
+#SBATCH --partition=expansion
+#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
+
+# Activate conda environment
+source ~/.bashrc
+conda activate cloning_sandbox
+
+# Run processing
+python -c "
+import sys
+sys.path.append('/resnick/groups/shapirolab/jkwon/MuteMe/muteme')
+from muteme import MuteMe
+import pandas as pd
+import os
+
+# Create MuteMe instance (minimal setup for processing)
+muteme = MuteMe(user_seq_id='{self.user_seq_id}', user_seq='{self.seq}')
+
+# Process ESM1B results
+msa_1b_df = pd.read_csv(muteme.dms_input_path)[['mutant']]
+csv_path_list = []
+for msa_intermediates_dir in {msa_intermediates_dir_list}:
+    csv_path = [os.path.join(msa_intermediates_dir, f) for f in os.listdir(msa_intermediates_dir) if f.endswith('.csv')]
+    csv_path_list.extend(csv_path)
+
+for csv in csv_path_list:
+    csv_df = pd.read_csv(csv, index_col=False).drop(columns=['position_1_idx'])
+    msa_1b_df = msa_1b_df.merge(csv_df, on='mutant', how='left')
+
+msa_1b_df.to_csv('{esm1b_output_prediction_path}', index=False)
+print('ESM1B processing completed successfully')
+"
+"""
+        
+        slurm_script_path = os.path.join(os.path.dirname(esm1b_output_prediction_path), f"{job_name}.sh")
+        with open(slurm_script_path, 'w') as script_file:
+            script_file.write(script_content.strip() + "\n")
+        os.chmod(slurm_script_path, 0o755)
+        
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
+
+    def slurm_esm_msa_1b_scoring(self, job_name_str, conda_env, msa_path, out_dir, model="esm_msa1b_t12_100M_UR50S", strategy="masked-marginals",  mut_col="mutant", msa_int=1024, offset=1, dependencies=None):
         job_name=f"esm_msa_1b_{job_name_str}"
 
         slurm_script = textwrap.dedent(f"""\
@@ -1291,8 +1633,68 @@ class MuteMe():
         
         all_scores_df.to_csv(output_path, index=False)
 
-    
-    def slurm_glm2_embeddings(self, job_name, conda_env, input_path, output_dir, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT):
+    def slurm_process_glm2(self, job_name_str, glm2_intermediates_dir, glm2_output_prediction_path, dependencies=None):
+        """Submit a SLURM job to process GLM2 results.
+        
+        Parameters
+        ----------
+        job_name_str : str
+            Base name for the job
+        glm2_intermediates_dir : str
+            Directory containing GLM2 intermediate files
+        glm2_output_prediction_path : str
+            Path for the output prediction file
+        dependencies : list, optional
+            List of job IDs this job depends on
+            
+        Returns
+        -------
+        int
+            Job ID of the submitted processing job
+        """
+        job_name = f"process_glm2_{job_name_str}"
+        
+        # Create SLURM script for processing
+        script_content = f"""#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --output={os.path.dirname(glm2_output_prediction_path)}/process_glm2_%j.out
+#SBATCH --error={os.path.dirname(glm2_output_prediction_path)}/process_glm2_%j.err
+#SBATCH --time=01:00:00
+#SBATCH --partition=expansion
+#SBATCH --mem=4G
+#SBATCH --cpus-per-task=1
+
+# Activate conda environment
+source ~/.bashrc
+conda activate cloning_sandbox
+
+# Run processing
+python -c "
+import sys
+sys.path.append('/resnick/groups/shapirolab/jkwon/MuteMe/muteme')
+import glob
+import shutil
+import os
+
+# Copy prediction files
+prediction_files = glob.glob(os.path.join('{glm2_intermediates_dir}', 'prediction*'))
+if prediction_files:
+    shutil.copy2(prediction_files[0], '{glm2_output_prediction_path}')
+    print('GLM2 processing completed successfully')
+else:
+    print('No GLM2 prediction files found')
+"
+"""
+        
+        slurm_script_path = os.path.join(os.path.dirname(glm2_output_prediction_path), f"{job_name}.sh")
+        with open(slurm_script_path, 'w') as script_file:
+            script_file.write(script_content.strip() + "\n")
+        os.chmod(slurm_script_path, 0o755)
+        
+        job_id = submit_slurm_job(slurm_script_path, dependencies)
+        return job_id
+
+    def slurm_glm2_embeddings(self, job_name, conda_env, input_path, output_dir, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT, dependencies=None):
         
         if create_input:
             # Create the input file for GLM2 embeddings
@@ -1771,9 +2173,10 @@ class MuteMe():
             # Create single mutant files
             mut_file_idx_list, mut_file_paths_list = self.write_ddg_monomer_mut_files(output_dir=mut_file_dir, z=1)
             
-            # Submit Rosetta jobs
+            # Submit Rosetta jobs and collect job IDs
+            rosetta_job_ids = []
             for i, mut_file_i in zip(mut_file_idx_list, mut_file_paths_list):
-                self.slurm_franz_cartddg(
+                job_id = self.slurm_franz_cartddg(
                     job_name_str="Rluc_DSM_cart_ddg",
                     batch=i,
                     cart_out_dir=rosetta_raw_dir,
@@ -1783,12 +2186,14 @@ class MuteMe():
                     mutation_file=mut_file_i,
                     frag_nbrs=2
                 )
+                rosetta_job_ids.append(job_id)
             
-            # Compile predictions
+            # Compile predictions - wait for all Rosetta jobs to complete
             self.slurm_post_process_calc_ddg(
                 job_name_str="cartddg_compile",
                 ddg_files_dir=rosetta_raw_dir,
-                output_path=os.path.join(rosetta_compiled_dir, "prediction.csv")
+                output_path=os.path.join(rosetta_compiled_dir, "prediction.csv"),
+                dependencies=rosetta_job_ids
             )
             
             results['outputs']['rosetta'] = os.path.join(rosetta_compiled_dir, "prediction.csv")
@@ -1822,7 +2227,7 @@ class MuteMe():
             
             # Consolidate predictions
             self.parse_ligand_mpnn_scores(
-                input_file=ligand_mpnn_pt_interm_path,
+                ligand_mpnn_intermediates_dir=ligand_mpnn_intermediates_dir,
                 output_file=ligand_mpnn_prediction_path,
                 positions=idx_0_met_pos
             )
@@ -2184,11 +2589,17 @@ class MuteMe():
         pdb_path_nosubstrate = os.path.join(intermed_dir, f"{self.user_seq_id}_nosubstrate_prediction.pdb")
         pdb_path_substrate = os.path.join(intermed_dir, f"{self.user_seq_id}_substrate_prediction.pdb")
         
-        # Convert mmCIF to PDB # Should be a done by user
+        # Convert mmCIF to PDB or copy PDB files # Should be a done by user
         if os.path.exists(mmcif_path_nosubstrate):
-            convert_cif_to_pdb(input_cif_path=mmcif_path_nosubstrate, output_pdb_path=pdb_path_nosubstrate)
+            if mmcif_path_nosubstrate.endswith('.pdb'):
+                copy_pdb_file(input_pdb_path=mmcif_path_nosubstrate, output_pdb_path=pdb_path_nosubstrate)
+            else:
+                convert_cif_to_pdb(input_cif_path=mmcif_path_nosubstrate, output_pdb_path=pdb_path_nosubstrate)
         if os.path.exists(mmcif_path_substrate):
-            convert_cif_to_pdb(input_cif_path=mmcif_path_substrate, output_pdb_path=pdb_path_substrate)
+            if mmcif_path_substrate.endswith('.pdb'):
+                copy_pdb_file(input_pdb_path=mmcif_path_substrate, output_pdb_path=pdb_path_substrate)
+            else:
+                convert_cif_to_pdb(input_cif_path=mmcif_path_substrate, output_pdb_path=pdb_path_substrate)
         
         # Relax the no substrate PDB for Rosetta modeling # Should be a done by user
         relax_pdb_path_nosubstrate = os.path.join(intermed_dir, f"{self.user_seq_id}_nosubstrate_prediction_0001.pdb")
@@ -2295,17 +2706,28 @@ class MuteMe():
                 model_path="/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN/model_params/ligandmpnn_v_32_020_25.pt",
                 input_PDB_path=pdb_path_substrate,
                 env_path=ligand_mpnn_env,
-                no_batches=10
+                no_batches=10,
+                dependencies=None
             )
             
             # Consolidate predictions (runs locally after job completes)
-            self.parse_ligand_mpnn_scores(
-                input_file=ligand_mpnn_pt_interm_path,
-                output_file=ligand_mpnn_prediction_path,
-                positions=mutation_positions
-            )
-            
-            results['outputs']['ligand_mpnn'] = ligand_mpnn_prediction_path
+            if run_type == "local":
+                self.parse_ligand_mpnn_scores(
+                    ligand_mpnn_intermediates_dir=ligand_mpnn_intermediates_dir,
+                    output_file=ligand_mpnn_prediction_path,
+                    positions=mutation_positions
+                )
+                results['outputs']['ligand_mpnn'] = ligand_mpnn_prediction_path
+            else:
+                # For slurm mode, submit parsing job with dependency
+                ligand_mpnn_parse_job_id = self.slurm_parse_ligand_mpnn(
+                    job_name_str=f"{self.user_seq_id}_ligand_mpnn_parse",
+                    ligand_mpnn_intermediates_dir=ligand_mpnn_intermediates_dir,
+                    output_file=ligand_mpnn_prediction_path,
+                    positions=mutation_positions,
+                    dependencies=[ligand_mpnn_job_id]
+                )
+                results['outputs']['ligand_mpnn'] = f"Parse job submitted: {ligand_mpnn_parse_job_id}"
         
         # Run Protein MPNN DDG predictions
         if 'protein_mpnn_ddg' in models_to_run:
@@ -2335,13 +2757,23 @@ class MuteMe():
             )
             
             # Parse results (runs locally after job completes)
-            self.parse_protein_mpnnddg_scores(
-                input_file=protein_mpnn_ddg_csv_interm_path,
-                output_file=protein_mpnn_ddg_output_prediction_path,
-                positions=mutation_positions
-            )
-            
-            results['outputs']['protein_mpnn_ddg'] = protein_mpnn_ddg_output_prediction_path
+            if run_type == "local":
+                self.parse_protein_mpnnddg_scores(
+                    input_file=protein_mpnn_ddg_csv_interm_path,
+                    output_file=protein_mpnn_ddg_output_prediction_path,
+                    positions=mutation_positions
+                )
+                results['outputs']['protein_mpnn_ddg'] = protein_mpnn_ddg_output_prediction_path
+            else:
+                # For slurm mode, submit parsing job with dependency
+                protein_mpnn_parse_job_id = self.slurm_parse_protein_mpnnddg(
+                    job_name_str=f"{self.user_seq_id}_protein_mpnn_ddg_parse",
+                    input_file=protein_mpnn_ddg_csv_interm_path,
+                    output_file=protein_mpnn_ddg_output_prediction_path,
+                    positions=mutation_positions,
+                    dependencies=[protein_mpnn_job_id]
+                )
+                results['outputs']['protein_mpnn_ddg'] = f"Parse job submitted: {protein_mpnn_parse_job_id}"
         
         # Run ProGen predictions
         if 'progen' in models_to_run:
@@ -2364,12 +2796,21 @@ class MuteMe():
             )
             
             # Parse results (runs locally after all ProGen jobs complete)
-            self.parse_progen2_scores(
-                model_outputs_dir=progen_intermediates_dir,
-                output_path=progen_output_prediction_path
-            )
-            
-            results['outputs']['progen'] = progen_output_prediction_path
+            if run_type == "local":
+                self.parse_progen2_scores(
+                    model_outputs_dir=progen_intermediates_dir,
+                    output_path=progen_output_prediction_path
+                )
+                results['outputs']['progen'] = progen_output_prediction_path
+            else:
+                # For slurm mode, submit parsing job with dependency
+                progen_parse_job_id = self.slurm_parse_progen2(
+                    job_name_str=f"{self.user_seq_id}_progen_parse",
+                    model_outputs_dir=progen_intermediates_dir,
+                    output_path=progen_output_prediction_path,
+                    dependencies=progen_job_ids
+                )
+                results['outputs']['progen'] = f"Parse job submitted: {progen_parse_job_id}"
         
         # Run ESMC predictions
         if 'esmc' in models_to_run:
@@ -2390,15 +2831,25 @@ class MuteMe():
             )
             
             # Process results
-            esmc_df = pd.read_csv(self.dms_input_path)[["mutant"]]
-            csv_path_list = [os.path.join(esmc_intermediates_dir, f) for f in os.listdir(esmc_intermediates_dir) if f.endswith(".csv")]
-            
-            for csv in csv_path_list:
-                csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
-                esmc_df = esmc_df.merge(csv_df, on="mutant", how="left")
-            
-            esmc_df.to_csv(esmc_output_prediction_path, index=False)
-            results['outputs']['esmc'] = esmc_output_prediction_path
+            if run_type == "local":
+                esmc_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+                csv_path_list = [os.path.join(esmc_intermediates_dir, f) for f in os.listdir(esmc_intermediates_dir) if f.endswith(".csv")]
+                
+                for csv in csv_path_list:
+                    csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
+                    esmc_df = esmc_df.merge(csv_df, on="mutant", how="left")
+                
+                esmc_df.to_csv(esmc_output_prediction_path, index=False)
+                results['outputs']['esmc'] = esmc_output_prediction_path
+            else:
+                # For slurm mode, submit processing job with dependency
+                esmc_process_job_id = self.slurm_process_esmc(
+                    job_name_str=f"{self.user_seq_id}_esmc_process",
+                    esmc_intermediates_dir=esmc_intermediates_dir,
+                    esmc_output_prediction_path=esmc_output_prediction_path,
+                    dependencies=[esmc_job_id]
+                )
+                results['outputs']['esmc'] = f"Process job submitted: {esmc_process_job_id}"
         
         # Run ESM1B predictions
         if 'esm1b' in models_to_run:
@@ -2413,24 +2864,44 @@ class MuteMe():
             
             # Process MSAs
             msa_intermediates_dir_list = []
+            esm1b_job_ids = []
             for msa_path in [uniref_1024_msa, dmsa_1024_msa]:
                 msa_intermediates_dir = os.path.join(esm1b_intermediates_dir, os.path.basename(msa_path).replace(".a3m", ""))
                 os.makedirs(msa_intermediates_dir, exist_ok=True)
                 msa_intermediates_dir_list.append(msa_intermediates_dir)
+                
+                # Submit ESM1B job for this MSA
+                esm1b_job_id = self.slurm_esm_msa_1b_scoring(
+                    job_name_str=f"{self.user_seq_id}_{os.path.basename(msa_path).replace('.a3m', '')}",
+                    conda_env=esmfold_env,
+                    msa_path=msa_path,
+                    out_dir=msa_intermediates_dir
+                )
+                esm1b_job_ids.append(esm1b_job_id)
             
             # Process results
-            msa_1b_df = pd.read_csv(self.dms_input_path)[["mutant"]]
-            csv_path_list = []
-            for msa_intermediates_dir in msa_intermediates_dir_list:
-                csv_path = [os.path.join(msa_intermediates_dir, f) for f in os.listdir(msa_intermediates_dir) if f.endswith(".csv")]
-                csv_path_list.extend(csv_path)
-            
-            for csv in csv_path_list:
-                csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
-                msa_1b_df = msa_1b_df.merge(csv_df, on="mutant", how="left")
-            
-            msa_1b_df.to_csv(esm1b_output_prediction_path, index=False)
-            results['outputs']['esm1b'] = esm1b_output_prediction_path
+            if run_type == "local":
+                msa_1b_df = pd.read_csv(self.dms_input_path)[["mutant"]]
+                csv_path_list = []
+                for msa_intermediates_dir in msa_intermediates_dir_list:
+                    csv_path = [os.path.join(msa_intermediates_dir, f) for f in os.listdir(msa_intermediates_dir) if f.endswith(".csv")]
+                    csv_path_list.extend(csv_path)
+                
+                for csv in csv_path_list:
+                    csv_df = pd.read_csv(csv, index_col=False).drop(columns=["position_1_idx"])
+                    msa_1b_df = msa_1b_df.merge(csv_df, on="mutant", how="left")
+                
+                msa_1b_df.to_csv(esm1b_output_prediction_path, index=False)
+                results['outputs']['esm1b'] = esm1b_output_prediction_path
+            else:
+                # For slurm mode, submit processing job with dependency
+                esm1b_process_job_id = self.slurm_process_esm1b(
+                    job_name_str=f"{self.user_seq_id}_esm1b_process",
+                    msa_intermediates_dir_list=msa_intermediates_dir_list,
+                    esm1b_output_prediction_path=esm1b_output_prediction_path,
+                    dependencies=esm1b_job_ids
+                )
+                results['outputs']['esm1b'] = f"Process job submitted: {esm1b_process_job_id}"
         
         # Run Tranception predictions
         if 'tranception' in models_to_run:
@@ -2524,12 +2995,21 @@ class MuteMe():
             )
             
             # Copy prediction files
-            import glob
-            prediction_files = glob.glob(os.path.join(glm2_intermediates_dir, "prediction*"))
-            if prediction_files:
-                shutil.copy2(prediction_files[0], glm2_output_prediction_path)
-            
-            results['outputs']['glm2'] = glm2_output_prediction_path
+            if run_type == "local":
+                import glob
+                prediction_files = glob.glob(os.path.join(glm2_intermediates_dir, "prediction*"))
+                if prediction_files:
+                    shutil.copy2(prediction_files[0], glm2_output_prediction_path)
+                results['outputs']['glm2'] = glm2_output_prediction_path
+            else:
+                # For slurm mode, submit processing job with dependency
+                glm2_process_job_id = self.slurm_process_glm2(
+                    job_name_str=f"{self.user_seq_id}_glm2_process",
+                    glm2_intermediates_dir=glm2_intermediates_dir,
+                    glm2_output_prediction_path=glm2_output_prediction_path,
+                    dependencies=[glm2_job_id]
+                )
+                results['outputs']['glm2'] = f"Process job submitted: {glm2_process_job_id}"
         
         print(f"Pipeline completed. Results saved in: {exp_dir}")
         print("Output files:")
