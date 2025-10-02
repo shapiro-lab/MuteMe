@@ -615,7 +615,7 @@ class MuteMe():
         #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate rosetta_cml  # Load any required modules
+        source activate /central/groups/shapirolab/idev/installs/miniconda3/envs/rosetta_cml  # Load any required modules
 
         temp_dir=$(mktemp -d)
 
@@ -1731,11 +1731,11 @@ else:
         source activate {conda_env}
 
         
-        python {predict_script} \
-            --input_file {input_path} \
-            --output_dir {output_dir} \
-            --dms_input_path {self.dms_input_path} \
-            """)
+        python {predict_script} \\
+            --input_file {input_path} \\
+            --output_dir {output_dir} \\
+            --dms_input_path {self.dms_input_path}
+        """)
 
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
 
@@ -2464,7 +2464,7 @@ else:
 
     def run_mutation_prediction_pipeline(self, exp_dir=None, run_models=None, run_type="slurm", 
                                        input_files=None, mutation_positions=None, amino_acid_to_mutate="M",
-                                       environment_paths=None):
+                                       environment_paths=None): # Get aminoacid to muate from the class instance 
         """
         Orchestrates a complete mutation prediction pipeline for any protein.
         
