@@ -29,6 +29,7 @@ from Bio import AlignIO, SeqIO
 
 BASE_DIR = os.path.dirname(__file__)
 
+# ESMC_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esmc', 'esmc.py')
 ESMC_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esmc', 'esmc.py')
 
 ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, "esm1b", 'predict_full_mask_gpu.py')
@@ -167,7 +168,8 @@ def slurm_franz_relax(job_name_str, relax_out_dir, rosetta_bin, input_PDB_path, 
         #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate rosetta_cml  # Load any required modules
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate rosetta_cml
 
         cd {relax_out_dir}
 
@@ -321,7 +323,7 @@ class MuteMe():
             """
             self.user_seq_id = user_seq_id.replace(" ", "_").replace("\n", "_").replace("\t", "_")
             self.seq_nt = user_seq.upper()
-            aa_seq = Seq(user_seq).translate().upper()
+            aa_seq = Seq(user_seq.upper()).translate().upper()
             if aa_seq.endswith("*"):
                 aa_seq = aa_seq[:-1]
             self.seq = aa_seq
@@ -615,7 +617,8 @@ class MuteMe():
         #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate /central/groups/shapirolab/idev/installs/miniconda3/envs/rosetta_cml  # Load any required modules
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate /central/groups/shapirolab/idev/installs/miniconda3/envs/rosetta_cml
 
         temp_dir=$(mktemp -d)
 
@@ -694,7 +697,8 @@ class MuteMe():
     #SBATCH --mail-user=idev@caltech.edu
 
 
-    source activate muteme_env  # Load any required modules
+    source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+    conda activate muteme_env
 
     python {PARSE_CARTDDG_PATH} --ddg_files_dir "{ddg_files_dir}" \\
                                 --wt_aa_seq "{self.seq}" \\
@@ -757,7 +761,8 @@ class MuteMe():
 
         set -x
 
-        source activate {conda_env}
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda_env}
 
         export CUDA_VISIBLE_DEVICES=""
         python {predict_script} \
@@ -851,7 +856,8 @@ class MuteMe():
         #SBATCH --error={run_dir}/{job_name}_%j.err
         #SBATCH --mail-user={email}
 
-        source activate {conda}
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda}
 
         if [ ! -f {run_dir}proteinmpnn_ddg_1.0.0_base.sif ]; then
             singularity pull {run_dir}proteinmpnn_ddg_1.0.0_base.sif docker://ghcr.io/peptoneltd/proteinmpnn_ddg:1.0.0_base
@@ -992,7 +998,10 @@ print('Protein MPNN DDG parsing completed successfully')
         #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate {env_path}  # Load any required modules
+        # source activate {env_path}  # Load any required modules
+        # Initialize conda and activate environment
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {env_path}
 
         #temp_dir=$(mktemp -d)
 
@@ -1190,7 +1199,8 @@ print('LigandMPNN parsing completed successfully')
             #SBATCH --mail-user=idev@caltech.edu
 
             cd {progen_dir}
-            source activate {env}  # Load any required modules
+            source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+            conda activate {env}
 
             python3 {progen2_likelihood_py} --model {model} --context "1{context}2" 
 
@@ -1442,7 +1452,8 @@ print('ESM1B processing completed successfully')
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
-        source activate {conda_env}
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda_env}
 
         python {ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT} \
             --model-location {model} \
@@ -1495,7 +1506,8 @@ print('ESM1B processing completed successfully')
         #SBATCH --output={output_dir}/{job_name}_%j.out
         #SBATCH --error={output_dir}/{job_name}_%j.err
 
-        source activate {conda_env}
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda_env}
 
         python {TRANCEPTION_FORMAT_PYTHON_SCRIPT} \
             --msa_input {msa_input} \
@@ -1539,7 +1551,8 @@ print('ESM1B processing completed successfully')
         #SBATCH --error={out_dir}/{job_name}_%j.err
         #SBATCH --mail-user=idev@caltech.edu
 
-        source activate {conda_env}  # Load any required modules
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda_env}  # Load any required modules
 
         python3 {script_score_tranception} \
                         --checkpoint {model_checkpoint} \
@@ -1586,7 +1599,8 @@ print('ESM1B processing completed successfully')
         #SBATCH --error={out_dir}/{job_name}_%j.err
         #SBATCH --mail-user=idev@caltech.edu
 
-        source activate {conda_env}  # Load any required modules
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda_env}  # Load any required modules
         
         python3 {script_score_tranception} \
                         --checkpoint {model_checkpoint} \
@@ -1728,7 +1742,8 @@ else:
         #SBATCH --error={stderr_log} # STDERR
 
 
-        source activate {conda_env}
+        source /central/groups/shapirolab/idev/installs/miniconda3/etc/profile.d/conda.sh
+        conda activate {conda_env}
 
         
         python {predict_script} \\
@@ -2095,7 +2110,7 @@ else:
         progen_env = environment_paths.get('progen_env', 
             "/central/groups/shapirolab/idev/installs/miniconda3/envs/progen_env")
         emc_env = environment_paths.get('emc_env', 
-            "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmc_env")
+            "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmc_env")
         esmfold_env = environment_paths.get('esmfold_env', 
             "/central/groups/shapirolab/idev/installs/miniconda3/envs/esmfold")
         tranception_bin = environment_paths.get('tranception_bin', 
