@@ -19,11 +19,8 @@ def read_score_pt(pt_file_path):
     """function imports the scoring dictionary which is saved as a pytorch file"""
     data = torch.load(pt_file_path, weights_only=False)
     # Inspect the contents
-    print(type(data))
-    if isinstance(data, dict):
-        print(data.keys())  # View keys if it's a dictionary
-    else:
-        print(data)
+    if not isinstance(data, dict):
+        raise TypeError(f"Expected a dict in {pt_file_path}, but got {type(data)}")
     return data
 
 def process_ligandmpnn(input_file, output_file, positions, protein_seq, score_title):
@@ -32,18 +29,34 @@ def process_ligandmpnn(input_file, output_file, positions, protein_seq, score_ti
     # avg the batch scores at each position for each probability
     score_mat = np.mean(score_mat['probs'], axis=0)
     data = score_mat[positions, :]
-    
-    df = pd.DataFrame(columns=["mutant", score_title])
+
+    line_items_list = []
     for index, row in pd.DataFrame(data).iterrows():
         for i, r in enumerate(row):
             mut_id = f"{protein_seq[positions[index]]}{positions[index]+1}{ligandmpnn_dict[i]}"
             prob = r
             if i== 20:
                 continue
-            line_item =pd.DataFrame({"mutant":[mut_id], score_title:[prob]})
-            df = pd.concat([df, line_item], ignore_index = True)
+            line_items_list.append({"mutant":mut_id, score_title:prob})
+    df = pd.DataFrame(line_items_list)
     
+    df["position_1_idx"] = df["mutant"].apply(lambda x: int(x[1:-1]))
+
+    for idx in df["position_1_idx"].unique():
+        df_subset = df[df["position_1_idx"] == idx]
+        
+        # Boolean mask: WT residue == mutant residue
+        mask_wt = df_subset["mutant"].str[0] == df_subset["mutant"].str[-1]
+
+        wt_value = df_subset.loc[mask_wt, score_title].values[0]
+
+        df.loc[df_subset.index, f"{score_title}_marginal"] = np.log(df_subset[score_title]) -  np.log(wt_value)
+
+
+
     df[f"{score_title}_logp"] = np.log(df[score_title])
+    df = df.drop(columns=["position_1_idx"])
+
     df.to_csv(output_file, index=False)
     return df
 

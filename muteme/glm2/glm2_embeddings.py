@@ -15,29 +15,11 @@ tokenizer = AutoTokenizer.from_pretrained('tattabio/gLM2_650M', trust_remote_cod
 AA_TOKENS = tuple(range(4,24))
 
 
-def glm2_logits(input_file, output_dir, dms_input_path):
-    #load the input sequence 
+def glm2_logits(input_file, output_dir, dms_input_path, protein_sequence, protein_index=0):
+
     with open(input_file, "r") as f:
-        input_lines = [line.upper() for line in f.readlines()]
-
-    # figure out what the segments are
-    segments = re.split(r'(<[+-]>)', input_lines[0])
-
-    updated_segments = []
-    for i in segments:
-        if set(i).issubset({"A", "T", "C", "G"}):
-            print("Nucleotide segment:", i)
-            updated_segments.append(i.lower())
-            continue
-        updated_segments.append(i)
-
-    sequence = "".join(updated_segments)
-
-
-    formatted_seq_path =os.path.join(output_dir, "formatted_input_sequence.txt")
-    with open(formatted_seq_path, "w") as f:
-        f.write(sequence)
-
+        sequence = f.read().strip()
+        print(sequence)
 
     # Encode the sequence
     encodings = tokenizer([sequence], return_tensors='pt')
@@ -102,42 +84,112 @@ def glm2_logits(input_file, output_dir, dms_input_path):
         all_protein_embeddings.append(segment_probs.detach().cpu().to(dtype=torch.float32).numpy())
 
     
-    protein_embeddings_path = os.path.join(output_dir, "glm2_protein_embeddings.npy")
+    protein_embeddings_path = os.path.join(output_dir, f"glm2_protein_embeddings_segment_{protein_index}.npy")
     
-    np.save(protein_embeddings_path, all_protein_embeddings, allow_pickle=True)
+        # Just save the embedding for the selected protein_index
+    protein_emb = all_protein_embeddings[protein_index]
+
+    np.save(protein_embeddings_path, protein_emb)
 
     token_mapping = dict([(letter, idx-4) for letter, idx in sorted_vocab[4:24]])
 
     dms_df = pd.read_csv(dms_input_path)
     print(len(all_protein_embeddings))
-    if len(all_protein_embeddings) ==  1:
-        token_probs = np.log(all_protein_embeddings)
-        new_line = []
-        # calculate the wild type marginal probabilities and the log probabilities
-        for index, row in dms_df.iterrows():
-            pos = row["position_1_idx"] - 1
-            wt_aa = row["mutant"][0]
-            mut_aa = row["mutant"][-1]
-            log_wt = token_probs[0, pos, token_mapping[wt_aa]] # remember bos token.
-            log_mut= token_probs[0, pos, token_mapping[mut_aa]]
-            new_line.append({"mutant" : f"{wt_aa}{pos+1}{mut_aa}",
-                            "position_1_idx":pos+1,
-                            f"glm2_650m_wt_marginal": float(log_mut - log_wt),
-                            "glm2_650m_wt_logp": float(log_mut)})
-        wt_marg_mutant_df = pd.DataFrame(new_line)
-        wt_output_path = os.path.join(output_dir, f"predictions_glm2_wt_marginal.csv")
-        wt_marg_mutant_df.to_csv(wt_output_path, index=False)
+    print(all_protein_embeddings)
+
+    num_segments = len(all_protein_embeddings)
+    print(f"Number of protein segments detected: {num_segments}")
+
+    if num_segments == 0:
+        print("No protein segments found in sequence, exiting.")
         return
+
+    if protein_index >= num_segments:
+        raise ValueError(f"--protein_index {protein_index} is out of range (max {num_segments-1})")
+    
+    # Select the user-specified protein segment
+    selected_probs = all_protein_embeddings[protein_index]
+    token_probs = np.log(selected_probs)  # shape [seg_len, 20]
+
+    # Decode tokens
+    tokens = tokenizer.convert_ids_to_tokens(input_ids)
+
+    # Get argmax AA predictions at each position in protein segment
+    aa_vocab = list(token_mapping.keys())  # ['A','C','D',...]
+    predicted_idx = np.argmax(selected_probs, axis=1)  # [seg_len]
+    predicted_aa = [aa_vocab[i] for i in predicted_idx]
+
+    # Now compare with original sequence
+    num_mismatches = 0
+    for i, (seq_aa, pred_aa) in enumerate(zip(protein_sequence, predicted_aa)):
+        print(f"Pos {i+1:3d} | Seq: {seq_aa} | Model argmax: {pred_aa} | Match: {seq_aa==pred_aa}")
+        if seq_aa != pred_aa:
+            print("Warning: mismatch at position", i+1)
+            num_mismatches += 1
+    
+    print(f"Total mismatches: {num_mismatches} out of {len(protein_sequence)} {(num_mismatches/len(protein_sequence))*100}%")
+
+    # Convert token_probs into DataFrame
+    # token_probs has shape [seq_len, 20] where columns correspond to amino acids in AA_TOKENS order
+    aa_vocab = list(token_mapping.keys())  # ['A','C','D','E',...,'Y']
+    seq_len = token_probs.shape[0]
+
+    # Create DataFrame: rows = amino acids, columns = positions
+    token_probs_df = pd.DataFrame(token_probs.T, index=aa_vocab, columns=[f"pos_{i+1}" for i in range(seq_len)])
+
+    # (Optional) Save for inspection
+    token_probs_path = os.path.join(output_dir, f"glm2_token_probs_segment_{protein_index}.csv")
+    token_probs_df.to_csv(token_probs_path)
+
+    print(f"Token probability DataFrame saved to {token_probs_path}")
+
+    # You can now sort each position’s column to get top predictions:
+    top3_dict = {
+        col: token_probs_df[col].sort_values(ascending=False).index[:3].tolist()
+        for col in token_probs_df.columns
+    }
+
+    # Compare top-3 to wild-type
+    wt_seq = list(protein_sequence)
+    wt_in_top3 = []
+    for i, col in enumerate(token_probs_df.columns):
+        top3 = top3_dict[col]
+        wt_aa = wt_seq[i]
+        wt_in_top3.append(wt_aa in top3)
+        print(f"Pos {i+1:3d} | WT: {wt_aa} | Top3: {top3} | In top3: {wt_aa in top3}")
+
+    print(f"\nWT is in top 3 for {np.mean(wt_in_top3)*100:.1f}% of positions")
+
+    
+
+    new_line = []
+    # calculate the wild type marginal probabilities and the log probabilities
+    for index, row in dms_df.iterrows():
+        pos = row["position_1_idx"] - 1
+        wt_aa = row["mutant"][0]
+        mut_aa = row["mutant"][-1]
+        log_wt = token_probs[pos, token_mapping[wt_aa]] # remember bos token.
+        log_mut= token_probs[pos, token_mapping[mut_aa]]
+        new_line.append({"mutant" : f"{wt_aa}{pos+1}{mut_aa}",
+                        "position_1_idx":pos+1,
+                        f"glm2_650m_wt_marginal": float(log_mut - log_wt),
+                        "glm2_650m_wt_logp": float(log_mut)})
+    wt_marg_mutant_df = pd.DataFrame(new_line)
+    wt_output_path = os.path.join(output_dir, f"predictions_glm2_wt_marginal_segment_{protein_index}.csv")
+    wt_marg_mutant_df.to_csv(wt_output_path, index=False)
+    return
 
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Retrieve logits and marginal scores for amino acid mutations at specific positions in a sequence using gLM2.")
-    parser.add_argument("--input_file", type=str, required=True, help="Path to the input text file.")
+    parser.add_argument("--input_file", type=str, required=True, help="Path to the input text file. Should already be formatted correctly")
     parser.add_argument("--output_dir", type=str,required=True, help="Path to the output file to save results.")
     parser.add_argument("--dms_input_path", type=str, required=True, help="Path to the DMS input file for mutation strings.")
+    parser.add_argument("--protein_index", type=int, default=0, help="Index of the protein segment to analyze (default: 0).")
+    parser.add_argument("--protein_sequence", type=str, required=True, help="Provide the protein sequence to ensure correct parsing and checking.")
     
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
-    glm2_logits(args.input_file, args.output_dir, args.dms_input_path)
+    glm2_logits(args.input_file, args.output_dir, args.dms_input_path, args.protein_sequence, args.protein_index,)

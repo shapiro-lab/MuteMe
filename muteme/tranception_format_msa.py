@@ -8,9 +8,45 @@ import os
 import argparse
 import pandas as pd
 
-def tranception_process_msa(file, weights_path, output_path, theta, thresh_sequence_frac_gaps, thresh_focus_cols_frac_gaps):
+from Bio import SeqIO
 
-    msa=MSA_processing(MSA_location=file,
+
+def clean_a3m(infile, outfile):
+    with open(infile) as f_in:
+        lines = f_in.readlines()
+
+    with open(outfile, "w") as f_out:
+        # process the first sequence separately
+        header, seq = lines[0], lines[1]
+        seq = "".join([aa for aa in seq.strip() if not aa.islower()]).upper()
+        f_out.write(f">query/1-{len(seq)}\n")
+        f_out.write(seq + "\n")
+
+        # process the rest as usual
+        for line in lines[2:]:
+            if line.startswith(">"):
+                f_out.write(line)
+            else:
+                seq = "".join([aa for aa in line.strip() if not aa.islower()]).upper()
+                f_out.write(seq + "\n")
+
+
+def tranception_process_msa(file, weights_path, output_path, theta, thresh_sequence_frac_gaps, thresh_focus_cols_frac_gaps):
+    msa_basename = os.path.basename(file).split(".a3m")[0]
+    cleaned_file = os.path.join(os.path.dirname(output_path), f"{msa_basename}_cleaned.a3m")
+    clean_a3m(file, cleaned_file)
+    lengths = [len(str(rec.seq)) for rec in SeqIO.parse(cleaned_file, "fasta")]
+    print(set(lengths))
+
+    seqs = [str(rec.seq) for rec in SeqIO.parse(cleaned_file, "fasta")]
+    lens = [len(s) for s in seqs]
+
+    print("Lengths:", set(lens))
+    for i, (name, s) in enumerate(zip([rec.id for rec in SeqIO.parse(cleaned_file, "fasta")], seqs)):
+        print(i, name, len(s), s[:50])  # first 50 chars
+
+    
+    msa=MSA_processing(MSA_location=cleaned_file,
                 theta=theta,
                 use_weights=True,
                 weights_location=weights_path,

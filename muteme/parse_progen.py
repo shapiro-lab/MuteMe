@@ -21,7 +21,7 @@ def process_progen(model_outputs_dir, output_path):
     ll_sum_values_list = []
     mutation_str_list = []
     for file_path in glob.glob(os.path.join(model_outputs_dir, "progen2_*.out")):
-        mut_str = re.findall(r"(M\d+[A-Z]{1,})", file_path)
+        mut_str = re.findall(r"([A-Z]\d+[A-Z])", file_path)
     
         mutation_str_list.append(mut_str[0])
         ll_mean_value = None

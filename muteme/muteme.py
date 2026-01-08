@@ -26,6 +26,8 @@ from collections import Counter
 
 from Bio import AlignIO, SeqIO
 
+from muteme_analyze import muteme_analyze 
+
 
 BASE_DIR = os.path.dirname(__file__)
 
@@ -273,12 +275,11 @@ class MuteMe():
 
             """
             self.user_seq_id = user_seq_id.replace(" ", "_").replace("\n", "_").replace("\t", "_")
-            self.seq_nt = user_seq.upper()
+            self.seq_nt, _ = self.remove_out_of_frame_start(user_seq.upper())
             aa_seq = Seq(user_seq).translate().upper()
             if aa_seq.endswith("*"):
                 aa_seq = aa_seq[:-1]
             self.seq = aa_seq
-
 
             aa_fasta_path = f"{self.user_seq_id}.fasta"
             self.aa_seq_path = aa_fasta_path
@@ -300,8 +301,6 @@ class MuteMe():
                     writer.write_header()
                     writer.write_record(record)
             
-            
-
 
     def identify_met_fragments(self):
         """Function identifies methionine positions in an amino acid sequence.
@@ -343,6 +342,405 @@ class MuteMe():
         aa_pos = [i for i, aa in enumerate(self.seq) if aa == aa_char]
 
         return aa_pos
+    
+    def calculate_codons_frequency(self, combo):
+        freq = 1 
+        for codon in combo:
+            freq = freq * float(codon[1])
+        return freq
+    
+       # the following functions are used to modify the sequence to ensure that the TIS is out-of-frame and has the lowest efficiency possible
+    def remove_out_of_frame_start(self, sequence_input):
+        """
+        Return the modfied sequence with lower efficiency (if any) of the nucleotide sequence.
+        Loop through modify_TIS_in_frame() and modify_TIS_out_of_frame() to ensure there's no 
+        out-of-frame internal AUG and that the expressional level is the lowest possible
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        -------
+        replace_sequence : str
+            String of modified sequences of the input sequence.
+
+        Raises
+        ------
+        None
+
+        """
+    
+        replace_sequence = sequence_input
+        self.round = 0
+        self.error_list = []
+        self.error_code = 0
+        # Loop modify_TIS_out_of_frame() atleast 10 time
+        while self.round <= 10:
+            # Find modified sequence which is returned by modify_TIS_in_frame()
+            replace_sequence = self.modify_TIS_out_of_frame(replace_sequence)
+
+            self.round += 1
+        
+        # Return modified sequence along with error list
+        return replace_sequence, self.error_list
+
+    def modify_TIS_out_of_frame(self, sequence):
+        '''
+        Takes in sequence (str) and return modified sequence
+        with lower TIS efficiency (str)
+
+        Parameters
+        ----------
+            sequence : str
+
+        Returns
+        -------
+            modified_sequence (str)
+        '''
+        
+        new_seq = list(sequence)
+        index = self.find_out_of_frame_list(sequence) # Get the indices of out-of-frame AUG(s)
+
+        '''
+        Iterate through sequene and modify sequence to get rid of any out-of-frame AUG(s)
+        using the index from find_out_of_frame_list()
+        '''
+        
+        for pos in index:
+            # Break the it down into 2 codons according to its proper codon frame
+            start = pos - pos%3
+            first_aa = sequence[start : start + 3]
+            second_aa = sequence[start + 3 : start + 6]
+
+            self.error_code = 0
+
+            # Find the amino acid of the codon
+            first_aa_key = self.return_key(first_aa)
+            second_aa_key = self.return_key(second_aa)
+
+            # Case 1: xAT Gxx - only the second codon can be modified
+            if first_aa[1:3] == 'AT' and second_aa[0] == 'G':
+
+                # Since there's no other codons that starts with G besides 'D','E','V','A','G', we'll always modify the first codon
+                new_codon = self.get_alternative_codon(first_aa)[0]
+
+                if new_codon[1:3] == "AT": 
+                    new_codon = self.get_alternative_codon(first_aa)[0]
+
+                if new_codon != '':
+                    new_seq[start : start + 3] = new_codon # Replace the first codon
+
+            # Case 2: xxA TGx
+            elif first_aa[2] == 'A' and second_aa[0:2] == 'TG': # There's no codon that always ends with A
+                '''
+                Compare which codon (the old and the new one) has the least difference in fraction value
+                When the pair is found, replace the old codon with the new codon
+                '''
+                if second_aa_key == 'C' or second_aa_key == 'W':
+                    '''
+                    If the second aa is C or W, then we can only change the first codon
+
+                    'C': {'TGC': 0.5344579250795931, 'TGT': 0.4655420749204069},
+                    'W': {'TGG': 1.0},
+                    '''
+                    new_codon = self.get_alternative_codon(first_aa)[0]
+                    new_seq[start : start + 3] = new_codon
+
+                else:
+                    # Get the fraction value of the first and second old codon
+                    first_old_val = CODON_DICT[first_aa_key][first_aa]
+                    second_old_val = CODON_DICT[second_aa_key][second_aa]
+                    
+                    # Get the codons and fraction values of the two new codons
+                    first_new_codon, first_new_val = self.get_alternative_codon(first_aa)
+                    second_new_codon, second_new_val = self.get_alternative_codon(second_aa)
+
+                    '''
+                    # Find the difference between each pair of codons (old and new)
+
+                    Why finding the difference instead of using the codon with highest fraction value?
+                    - Because we want to keep the structure and the chemical property of the amino acids chain as close
+                    to the original sequence as much as we can. 
+
+                    Theory: Codon Usage Bias (also known as Codon Usage Optimization)
+                    => the rare(r) the codon (the lower the fraction value), the longer it takes to bind with 
+                    anti-codon during translation (which effect the way it folds -> chemical property), that's why we want to keep the
+                    fraction value of the codon as close to the original codon as much as possible to not impact the behavior of the polypeptide
+                    '''
+
+                    first_codon_diff = abs(first_new_val - first_old_val)
+                    second_codon_diff = abs(second_new_val - second_old_val)
+
+                    '''
+                    Replace the codon with the least fraction difference
+                    i.e. if the fraction difference between the old and the new amino acids of first aa is greater,
+                    replace the second codon with the new codon
+                    '''
+
+                    if first_aa == first_new_codon:
+                        new_seq[start + 3 : start + 6] = second_new_codon # Replace the second codon
+                    elif second_aa == second_new_codon:
+                        new_seq[start : start + 3] = first_new_codon # Replace the first codon, the stop codon will  
+                    elif second_aa in list(CODON_LIST["*"]):
+                        new_seq[start : start + 3] = first_new_codon
+                    else:
+                        if second_codon_diff > first_codon_diff:
+                            new_seq[start : start + 3] = first_new_codon # Replace the first codon
+                        else: 
+                            new_seq[start + 3 : start + 6] = second_new_codon # Replace the second codon
+
+                if self.error_code == -1:
+                    self.raiseWarning(f"Part of the sequence {first_aa}{second_aa} cannot be modified consider mutate/remove the sequence ({start},{start+6})")
+
+            index = self.find_out_of_frame_list(sequence)
+
+        return ''.join(new_seq)      
+
+    def find_out_of_frame_list(self, sequence):
+        """
+        Takes in a sequence (str) and returns a list of indices where the out-of-frame AUG codon is found.
+
+        Parameters
+        ----------
+        sequence : str
+            The input sequence to search for AUG codons.
+
+        Returns
+        -------
+        pos : list
+            A list of integers representing the indices of out-of-frame AUG codons in the sequence.
+
+        """
+        pos = []
+        index = -1
+
+        for codon in START_CODON:
+            index = -1
+
+            while True:
+                index = sequence.find(codon, index + 1)
+                if index == -1:
+                    break
+
+                if index%3 != 0:
+                    pos.append(index)
+    
+        return pos
+
+
+    def return_key(self, codon):
+        '''
+        Takes in codon sequence and return the key (str) - amino acid
+
+        Parameters
+        ----------
+            codon : str
+
+        Returns
+        -------
+            key (str)
+
+        '''
+        key = ""
+
+        for char, value in CODON_LIST.items():
+            if codon in value:
+                key = char
+                break
+
+        return key
+    
+    def get_alternative_codon(self, original_codon):
+        '''
+        Takes in original_codon (ex: 'GCC', 'GAG', 'TCA') then return:
+            1. the codon which produce the key amino acid with highest fraction (other than the original codon itself)
+            2. The fraction of that codon
+
+        Sample code: get_aa_key('GCC')
+        Output: 'GCT', 0.2301414614526459 
+
+        Parameters
+        ----------
+            original_codon : str
+
+        Returns
+        -------
+            codon (str)
+            value (int)
+
+        '''
+        # Find the corresponding amino acid (ex: 'A', 'R', 'N')
+        ori_codon = self.return_key(original_codon)
+
+        # Get all the possible codons which product the key (ex: ['CAC': 0.5742015169781323, 'CAT': 0.4257984830218677])
+        codons = list(CODON_DICT[ori_codon].keys())
+        index = 0
+
+        '''
+        If any of the following condition is met, then increase index by 1 and choose the next possible codon instead
+            1. If the alternative codon is the same as the original codon
+            2. If the alternatives and the original codon both ends with A or starts with TG (to avoid potential out-of-frame AUG)
+        
+        '''
+        # If the codon is the same as the original one and there's an alternative, get to the next one
+
+        if len(codons) > 1 and codons[0] == original_codon:
+            index += 1
+
+        while (original_codon[2] == 'A' and codons[index][2] == 'A') or (original_codon[1:3] == 'TG' and codons[index][1:3] == 'TG'):
+            if len(codons) > index +1:
+                index += 1
+            else:
+                self.error_code = -1;
+                break
+    
+
+        # The fraction of the new codon
+        value = CODON_DICT[ori_codon][codons[index]]
+
+        return codons[index], value
+        
+    def raiseWarning(self, error):
+        '''
+        Raise error and append errors in error_list using 
+        
+        Format "error" (i - start index, j -  last index) so user can parse the list and get the index if needed
+        Ex: AUG at [2] cannot be modified. Consider mutate/remove the sequence. (0, 1)
+
+        Parameters
+        ----------
+            error : f string
+
+        Returns
+        -------
+            warning
+
+        '''
+        error_message = error
+        if self.round == 10 and error_message not in self.error_list:
+            self.error_list.append(error_message) # Append error message to error_list
+            warnings.warn(error_message)
+    
+    def generate_variant(self, mutation_list):
+        """Function takes in a list containing mutation strings in a comma separated format. Function will 
+        take this list and generate a single mutated sequence at the nucleotide level.
+        
+        Parameters:
+        -----------
+        mutation_list : list
+            List of mutation strings in the format "M14A,R25G,..."
+
+        
+        Returns:
+        str
+            Mutated nucleotide sequence.
+        """
+        mut_seq_nt = self.seq_nt
+        failed = []
+        for mut in mutation_list:
+            wt_aa = mut[0]
+            pos = int(mut[1:-1]) - 1  # Convert to 0-indexed
+            mut_aa = mut[-1]
+
+        
+            pos_rec_start = max(pos*3 -9, 0) # need test case for this, WHAT IF METHIONINE IS SECOND AMINO ACID OR THIRD
+            pos_rec_end = min(pos*3 + 12, len(mut_seq_nt)) # need test case for this, WHAT IF METHIONINE IS LAST AMINO ACID
+    
+            #include context sequences around the target codon
+            flank_up = mut_seq_nt[pos_rec_start:pos * 3 - 3]
+            flank_dn = mut_seq_nt[max(0, pos_rec_end-6):pos_rec_end]
+
+            mut_seq_aa = str(Seq(mut_seq_nt).translate().upper())
+
+            aa_up = mut_seq_aa[pos - 1] if pos > 0 else None
+            aa_dn = mut_seq_aa[pos + 1] if pos < len(mut_seq_aa) - 1 else None
+
+            # criteria for our recoding
+            # 1. Does not add ATGs
+            # 2. Requires the lowest number of changes
+            # 3. Has a high frequency
+            # 4. does not add a BsaI site or BsmBI site
+            
+            up_codons = list(CODON_DICT[aa_up].items()) if aa_up else [("", 1.0)]
+            dn_codons = list(CODON_DICT[aa_dn].items()) if aa_dn else [("", 1.0)]
+            combinations = list(itertools.product(up_codons, list(CODON_DICT[mut_aa].items()), dn_codons))
+
+            
+            # THIS FORMATTING WORKS FOR US BUT BUT MAY NOT WORK FOR EDGE CASES
+            # self.seq_nt[pos_rec_start:pos*3-3], self.seq_nt[pos*3-3:pos*3], self.seq_nt[pos*3:pos*3+3], self.seq_nt[pos*3+3:pos*3+6], self.seq_nt[pos_rec_end-6:pos_rec_end]])
+            # only choose combinations that do not create ATGs (consider 6 nucleotides on either side mutation site)
+            filtered_combinations = []
+            for combo in combinations:
+                window = ''.join([
+                    flank_up,
+                    combo[0][0], combo[1][0], combo[2][0],
+                    flank_dn
+                ])
+
+                
+                atg_positions = [pos_rec_start + atg_pos for atg_pos in range(len(window) - 2) if window[atg_pos:atg_pos + 3] == 'ATG']
+
+                # a violation cannot be the start codon and in frame atgs are not considered violations 
+                atg_violation = any(((atg_pos > 2) and ((atg_pos - pos*3) % 3 != 0)) for atg_pos in atg_positions)
+                
+                # restriction site filtering
+                has_site = any(site in window for site in ['GGTCTC', 'GAGACC', 'CGTCTC', 'GAGACG'])
+
+                if atg_violation or has_site:
+                    continue
+
+                filtered_combinations.append(combo)
+
+            if filtered_combinations == []: # no combos useful for recoding
+                print(f"there are no viable options for {mut} that don't contain an internal ATG or restriction site")
+                failed.append(mut)
+                continue
+            
+            else: # choose what codons will be used in the mutation
+                
+                # easiest mutation is to keep everything the same and just change the codon of residue position of interest with highest frequency codon
+                combos_as_strings = [''.join([combo[0][0], combo[1][0], combo[2][0]]) for combo in filtered_combinations]
+                
+                easy_mut = [mut_seq_nt[pos*3-3:pos*3], list(CODON_DICT[mut_aa])[0], mut_seq_nt[pos*3+3:pos*3+6]]
+                easy_mut_str = ''.join(easy_mut)
+                
+                if easy_mut_str in combos_as_strings: # if easy mutations is in our useable list, then use it
+                    mut_seq_nt = mut_seq_nt[:pos*3-3] + easy_mut_str + mut_seq_nt[pos*3+6:]
+                    continue
+
+                # Cases for changing one codon up or downstream of the mutation site or choosing the highest efficiency combination
+                sorted_combinations = sorted(filtered_combinations, key=self.calculate_codons_frequency, reverse=True) # sort all options by frequency
+                high_eff_combo = sorted_combinations[0]
+                main_combos = [high_eff_combo]
+
+                medium_mut_up = [combo for combo in sorted_combinations if combo[0][0] == mut_seq_nt[pos*3-3:pos*3]] # WILL FAIL TEST CASE, the codon upstream of the mutation doesn't need to change, take highest efficnecy
+                if medium_mut_up != []:
+                    if float(medium_mut_up[0][2][1]) > 0.2: # if the codon being replaced has an efficiency greater than 0.2, consider the recoding combo
+                        main_combos += [(medium_mut_up[0])]
+
+                medium_mut_dn = [combo for combo in sorted_combinations if combo[2][0] == mut_seq_nt[pos*3+3:pos*3+6]] # WILL FAIL TEST CASE, the codon downstream of the mutation doesn't need to change
+                if medium_mut_dn != []:
+                    if float(medium_mut_dn[0][0][1]) > 0.2: # if the codon being replaced has an efficiency greater than 0.2, consider the recoding combo
+                        main_combos += [(medium_mut_dn[0])]
+
+                # sort the final combos
+                sorted_main_combos = sorted(main_combos, key=self.calculate_codons_frequency, reverse=True)
+                
+                # make the final decision
+                if len(sorted_main_combos) > 1: # go for the 6 bp change
+                    medium_mut_str = ''.join([sorted_main_combos[1][0][0], sorted_main_combos[1][1][0], sorted_main_combos[1][2][0]])
+                    mut_seq_nt = mut_seq_nt[:pos*3-3] + medium_mut_str + mut_seq_nt[pos*3+6:]
+                
+                else: # if no medium mutations availible, go for highest efficiency
+                    hard_mut_str = ''.join([sorted_main_combos[0][0][0], sorted_main_combos[0][1][0], sorted_main_combos[0][2][0]])
+                    mut_seq_nt = mut_seq_nt[:pos*3-3] + hard_mut_str + mut_seq_nt[pos*3+6:]
+
+        # final check for ATGs
+        if "ATG" in mut_seq_nt[3:]:
+            print(f"Note: Generated sequence still contains internal ATGs")
+
+        return mut_seq_nt, failed
 
     
     def make_dms_input(self, mut_pos, save_path=None):
@@ -521,8 +919,51 @@ class MuteMe():
 
         return file_idx_list, file_paths_list
 
+    def write_ddg_multimer_mut_files(self, output_dir, z=1, series=None, num_chains=2):
+        """
+        Splits a Series of mutations into multiple files with at most Z mutations per file.
+
+        Args:
+            series (pd.Series): Series containing mutation strings.
+            output_dir (str): Directory to save the output files.
+            z (int): Maximum number of mutations per file.
+        """
+        if series is None:
+            series = self.dms_input['mutant'] # use the dms_input attribute if series is not provided
+        
+        chain_len = len(self.seq)
+
+        os.makedirs(output_dir, exist_ok=True)
+        
+        # Chunk mutations into groups of size Z
+        chunks = [series[i:i + z] for i in range(0, len(series), z)]
+        
+        file_paths_list = []
+        file_idx_list = []
+
+        for idx, chunk in enumerate(chunks):
+            file_name = f"mutation_file_{idx + 1}.txt"
+            file_path = os.path.join(output_dir, file_name)
+
+            file_paths_list.append(file_path)
+            file_idx_list.append(idx + 1)
+           
+            with open(file_path, "w") as f:
+                f.write(f"total {num_chains}\n")
+                for mutation in chunk:
+                    # Assumes the mutation is formatted as `M14A`, needs to be split into "M 14 A"
+                    wt = mutation[0]
+                    resnum = mutation[1:-1]
+                    mut = mutation[-1]
+                    f.write(f"6\n")
+                    for c in range(1, num_chains + 1):
+                        f.write(f"{wt} {resnum} {mut}\n")
+                        resnum = int(resnum) + chain_len
+        return file_idx_list, file_paths_list
     
     def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, rosetta_bin, input_PDB_path, iterations, mutation_file, frag_nbrs):
+        
+        os.makedirs(cart_out_dir, exist_ok=True)
         """Takes in a batch of cartesian ddg jobs and submits them to SLURM.
         Parameters
         ----------
@@ -568,6 +1009,7 @@ class MuteMe():
 
         source activate rosetta_cml  # Load any required modules
 
+
         temp_dir=$(mktemp -d)
 
         cd ${{temp_dir}}
@@ -577,7 +1019,7 @@ class MuteMe():
                     -s {input_PDB_path} \\
                     -ddg::iterations {iterations} \\
                     -ddg::score_cutoff 1.0 \\
-                    -ddg::dump_pdbs false \\
+                    -ddg::dump_pdbs true \\
                     -ddg::bbnbrs 1 \\
                     -score:weights ref2015_cart \\
                     -ddg::mut_file {mutation_file} \\
@@ -719,9 +1161,9 @@ class MuteMe():
 
         esmc_df.to_csv(esmc_output_prediction_path, index=False) 
 
-        non_logp_cols = [col for col in esmc_df.columns if col != "mutant" and not col.endswith("logp")]
+        # non_logp_cols = [col for col in esmc_df.columns if col != "mutant" and not col.endswith("logp")]
 
-        esmc_esmc_df[non_logp_cols]
+        # esmc_df[non_logp_cols]
 
 
     def slurm_protein_mpnnddg_singularity(self, job_name_str, email, run_dir, model_type, input_PDB_path, output_basename, conda):
@@ -859,6 +1301,179 @@ class MuteMe():
 
         return slurm_script_path
     
+    def slurm_protein_mpnn_homo_oligomer(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10):
+        """Takes in a batch of"""
+
+        job_name=f"protein_mpnn_{job_name_str}"
+
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --job-name={job_name}
+        #SBATCH --time=2-00:00:00
+        ## /SBATCH -p general
+        #SBATCH --nodes=1
+        #SBATCH --ntasks=1
+        #SBATCH --cpus-per-task=16
+        #SBATCH --mem=100G
+
+        #SBATCH --output={outdir}/{job_name}_%j.out
+        #SBATCH --error={outdir}/{job_name}_%j.err
+        #SBATCH --mail-user=idev@caltech.edu
+
+
+        source activate {env_path}  # Load any required modules
+
+        #temp_dir=$(mktemp -d)
+
+        #cd ${{temp_dir}}
+        cd {outdir}
+
+        # Run the Protein_MPNN command
+        python {package_bin}/score.py \
+                --model_type {model_type} \
+                --checkpoint_protein_mpnn {model_path} \
+                --single_aa_score 1\
+                --pdb_path {input_PDB_path} \
+                --out_folder {outdir} \
+                --use_sequence 1\
+                --batch_size 1 \
+                --number_of_batches {no_batches} \
+                --homo_oligomer 1
+
+        # for file in ${{temp_dir}}/*; do
+        #     base_name=$(basename "$file")  # Extract the file name
+        #     mv "$file" "{outdir}/${{base_name}}"  # Move and rename
+        # done
+
+        # if [ -d "${{temp_dir}}" ]; then
+        #     rm -rf "${{temp_dir}}"
+        # fi
+            """)
+        # Write the script to a file
+        slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+ 
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+    
+    def slurm_protein_mpnn_symm_residues(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, symmetry_residues, no_batches=10):
+        """Takes in a batch of"""
+
+        job_name=f"protein_mpnn_{job_name_str}"
+
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --job-name={job_name}
+        #SBATCH --time=2-00:00:00
+        ## /SBATCH -p general
+        #SBATCH --nodes=1
+        #SBATCH --ntasks=1
+        #SBATCH --cpus-per-task=16
+        #SBATCH --mem=100G
+
+        #SBATCH --output={outdir}/{job_name}_%j.out
+        #SBATCH --error={outdir}/{job_name}_%j.err
+        #SBATCH --mail-user=idev@caltech.edu
+
+
+        source activate {env_path}  # Load any required modules
+
+        #temp_dir=$(mktemp -d)
+
+        #cd ${{temp_dir}}
+        cd {outdir}
+
+        # Run the Protein_MPNN command
+        python {package_bin}/score.py \
+                --model_type {model_type} \
+                --checkpoint_protein_mpnn {model_path} \
+                --single_aa_score 1\
+                --pdb_path {input_PDB_path} \
+                --out_folder {outdir} \
+                --use_sequence 1\
+                --batch_size 1 \
+                --number_of_batches {no_batches}\
+                --symmetry_residues "{symmetry_residues}"
+
+        # for file in ${{temp_dir}}/*; do
+        #     base_name=$(basename "$file")  # Extract the file name
+        #     mv "$file" "{outdir}/${{base_name}}"  # Move and rename
+        # done
+
+        # if [ -d "${{temp_dir}}" ]; then
+        #     rm -rf "${{temp_dir}}"
+        # fi
+            """)
+        # Write the script to a file
+        slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+ 
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+    
+    def slurm_protein_mpnn_monomer(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10):
+        """Takes in a batch of"""
+
+        job_name=f"protein_mpnn_{job_name_str}"
+
+        slurm_script = textwrap.dedent(f"""\
+        #!/bin/bash
+        #SBATCH --job-name={job_name}
+        #SBATCH --time=2-00:00:00
+        ## /SBATCH -p general
+        #SBATCH --nodes=1
+        #SBATCH --ntasks=1
+        #SBATCH --cpus-per-task=16
+        #SBATCH --mem=100G
+
+        #SBATCH --output={outdir}/{job_name}_%j.out
+        #SBATCH --error={outdir}/{job_name}_%j.err
+        #SBATCH --mail-user=idev@caltech.edu
+
+
+        source activate {env_path}  # Load any required modules
+
+        #temp_dir=$(mktemp -d)
+
+        #cd ${{temp_dir}}
+        cd {outdir}
+
+        # Run the Protein_MPNN command
+        python {package_bin}/score.py \
+                --model_type {model_type} \
+                --checkpoint_protein_mpnn {model_path} \
+                --single_aa_score 1\
+                --pdb_path {input_PDB_path} \
+                --out_folder {outdir} \
+                --use_sequence 1\
+                --batch_size 1 \
+                --number_of_batches {no_batches}\
+
+        # for file in ${{temp_dir}}/*; do
+        #     base_name=$(basename "$file")  # Extract the file name
+        #     mv "$file" "{outdir}/${{base_name}}"  # Move and rename
+        # done
+
+        # if [ -d "${{temp_dir}}" ]; then
+        #     rm -rf "${{temp_dir}}"
+        # fi
+            """)
+        # Write the script to a file
+        slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
+        with open(slurm_script_path, "w") as script_file:
+            script_file.write(slurm_script)
+ 
+        # Submit the SLURM job
+        subprocess.run(["sbatch", slurm_script_path])
+
+        return slurm_script_path
+    
     def parse_ligand_mpnn_scores(self, ligand_mpnn_intermediates_dir, output_file, positions=None, protein_seq=None, score_title="ligand_mpnn"):
         """Parse the ligand mpnn scores and save to a file.
 
@@ -889,23 +1504,17 @@ class MuteMe():
         
         for input_file in pt_files:
             score_title_prefix = score_title + "_" + os.path.basename(input_file).replace(".pt", "")
-            output_file_path = os.path.join(ligand_mpnn_intermediates_dir, os.path.basename(input_file).replace(".pt", ".csv"))
-            process_ligandmpnn(input_file=input_file, output_file=output_file, positions=positions, protein_seq=protein_seq, score_title=score_title_prefix)
-
+            processed_file_path = os.path.join(ligand_mpnn_intermediates_dir, os.path.basename(input_file).replace(".pt", ".csv"))
+            process_ligandmpnn(input_file=input_file, output_file=processed_file_path, positions=positions, protein_seq=protein_seq, score_title=score_title_prefix)
+        
         csv_files = [os.path.join(ligand_mpnn_intermediates_dir, f) for f in os.listdir(ligand_mpnn_intermediates_dir) if f.endswith(".csv")]
 
         ligand_mpnn_df = pd.read_csv(self.dms_input_path)[["mutant"]]
         for csv in csv_files:
             csv_df = pd.read_csv(csv, index_col=False)
-            
-            # conduct the marginal transform
-            non_logp_cols = [col for col in csv_df.columns if col != "mutant" and not col.endswith("logp")]
-
-
             ligand_mpnn_df = ligand_mpnn_df.merge(csv_df, on="mutant", how="left")
         
         ligand_mpnn_df.to_csv(output_file, index=False)
-
 
         return 
 
@@ -1200,17 +1809,18 @@ class MuteMe():
         all_scores_df.to_csv(output_path, index=False)
 
     
-    def slurm_glm2_embeddings(self, job_name, conda_env, input_path, output_dir, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT):
+    def slurm_glm2_embeddings(self, job_name, conda_env, input_path, output_dir, protein_index=0, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT, protein_sequence=None):
         
         if create_input:
-            # Create the input file for GLM2 embeddings
+            # Create the input file for GLM2 embeddings. Only useful for single protein sequences that don't consider context
             with open(input_path, "w") as f:
                 f.write("<+>" + str(self.seq))
         else:
             # Ensure the input file exists
             if not os.path.exists(input_path):
                 raise FileNotFoundError(f"Input file {input_path} does not exist.")
-        
+        if protein_sequence is None:
+            protein_sequence = self.seq
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
@@ -1218,8 +1828,8 @@ class MuteMe():
         # Properly formatted SLURM script
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
-        #SBATCH --time=2-00:00:00
-        #SBATCH --cpus-per-task=26
+        #SBATCH --time=00:25:00
+        #SBATCH --cpus-per-task=8
         #SBATCH --nodes=1
         #SBATCH --mem=64G
         #SBATCH -J {job_name}
@@ -1241,6 +1851,8 @@ class MuteMe():
             --input_file {input_path} \
             --output_dir {output_dir} \
             --dms_input_path {self.dms_input_path} \
+            --protein_index {protein_index} \
+            --protein_sequence {protein_sequence}
             """)
 
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
@@ -1253,281 +1865,3 @@ class MuteMe():
         subprocess.run(["sbatch", slurm_script_path])
 
         return slurm_script_path
-
-
-    # the following functions are used to modify the sequence to ensure that the TIS is out-of-frame and has the lowest efficiency possible
-    def process_sequence(self, sequence_input=None):
-        """
-        Return the modfied sequence with lower efficiency (if any) of the nucleotide sequence.
-        Loop through modify_TIS_in_frame() and modify_TIS_out_of_frame() to ensure there's no 
-        out-of-frame internal AUG and that the expressional level is the lowest possible
-
-        Parameters
-        ----------
-        None
-
-        Returns
-        -------
-        replace_sequence : str
-            String of modified sequences of the input sequence.
-
-        Raises
-        ------
-        None
-
-        """
-        if sequence_input is None:
-            replace_sequence = self.seq_nt
-        else:
-            replace_sequence = sequence_input
-        self.round = 0
-        self.error_list = []
-        self.error_code = 0
-        # Loop modify_TIS_out_of_frame() atleast 10 time
-        while self.round <= 10:
-            # Find modified sequence which is returned by modify_TIS_in_frame()
-            replace_sequence = self.modify_TIS_out_of_frame(replace_sequence)
-
-            self.round += 1
-        
-        # Return modified sequence along with error list
-        return replace_sequence, self.error_list
-
-    def modify_TIS_out_of_frame(self, sequence):
-        '''
-        Takes in sequence (str) and return modified sequence
-        with lower TIS efficiency (str)
-
-        Parameters
-        ----------
-            sequence : str
-
-        Returns
-        -------
-            modified_sequence (str)
-        '''
-        
-        new_seq = list(sequence)
-        index = self.find_out_of_frame_list(sequence) # Get the indices of out-of-frame AUG(s)
-
-        '''
-        Iterate through sequene and modify sequence to get rid of any out-of-frame AUG(s)
-        using the index from find_out_of_frame_list()
-        '''
-        
-        for pos in index:
-            # Break the it down into 2 codons according to its proper codon frame
-            start = pos - pos%3
-            first_aa = sequence[start : start + 3]
-            second_aa = sequence[start + 3 : start + 6]
-
-            self.error_code = 0
-
-            # Find the amino acid of the codon
-            first_aa_key = self.return_key(first_aa)
-            second_aa_key = self.return_key(second_aa)
-
-            # Case 1: xAT Gxx - only the second codon can be modified
-            if first_aa[1:3] == 'AT' and second_aa[0] == 'G':
-
-                # Since there's no other codons that starts with G besides 'D','E','V','A','G', we'll always modify the first codon
-                new_codon = self.get_alternative_codon(first_aa)[0]
-
-                if new_codon[1:3] == "AT": 
-                    new_codon = self.get_alternative_codon(first_aa)[0]
-
-                if new_codon != '':
-                    new_seq[start : start + 3] = new_codon # Replace the first codon
-
-            # Case 2: xxA TGx
-            elif first_aa[2] == 'A' and second_aa[0:2] == 'TG': # There's no codon that always ends with A
-                '''
-                Compare which codon (the old and the new one) has the least difference in fraction value
-                When the pair is found, replace the old codon with the new codon
-                '''
-                if second_aa_key == 'C' or second_aa_key == 'W':
-                    '''
-                    If the second aa is C or W, then we can only change the first codon
-
-                    'C': {'TGC': 0.5344579250795931, 'TGT': 0.4655420749204069},
-                    'W': {'TGG': 1.0},
-                    '''
-                    new_codon = self.get_alternative_codon(first_aa)[0]
-                    new_seq[start : start + 3] = new_codon
-
-                else:
-                    # Get the fraction value of the first and second old codon
-                    first_old_val = CODON_DICT[first_aa_key][first_aa]
-                    second_old_val = CODON_DICT[second_aa_key][second_aa]
-                    
-                    # Get the codons and fraction values of the two new codons
-                    first_new_codon, first_new_val = self.get_alternative_codon(first_aa)
-                    second_new_codon, second_new_val = self.get_alternative_codon(second_aa)
-
-                    '''
-                    # Find the difference between each pair of codons (old and new)
-
-                    Why finding the difference instead of using the codon with highest fraction value?
-                    - Because we want to keep the structure and the chemical property of the amino acids chain as close
-                    to the original sequence as much as we can. 
-
-                    Theory: Codon Usage Bias (also known as Codon Usage Optimization)
-                    => the rare(r) the codon (the lower the fraction value), the longer it takes to bind with 
-                    anti-codon during translation (which effect the way it folds -> chemical property), that's why we want to keep the
-                    fraction value of the codon as close to the original codon as much as possible to not impact the behavior of the polypeptide
-                    '''
-
-                    first_codon_diff = abs(first_new_val - first_old_val)
-                    second_codon_diff = abs(second_new_val - second_old_val)
-
-                    '''
-                    Replace the codon with the least fraction difference
-                    i.e. if the fraction difference between the old and the new amino acids of first aa is greater,
-                    replace the second codon with the new codon
-                    '''
-
-                    if first_aa == first_new_codon:
-                        new_seq[start + 3 : start + 6] = second_new_codon # Replace the second codon
-                    elif second_aa == second_new_codon:
-                        new_seq[start : start + 3] = first_new_codon # Replace the first codon, the stop codon will  
-                    elif second_aa in list(CODON_LIST["*"]):
-                        new_seq[start : start + 3] = first_new_codon
-                    else:
-                        if second_codon_diff > first_codon_diff:
-                            new_seq[start : start + 3] = first_new_codon # Replace the first codon
-                        else: 
-                            new_seq[start + 3 : start + 6] = second_new_codon # Replace the second codon
-
-                if self.error_code == -1:
-                    self.raiseWarning(f"Part of the sequence {first_aa}{second_aa} cannot be modified consider mutate/remove the sequence ({start},{start+6})")
-
-            index = self.find_out_of_frame_list(sequence)
-
-        return ''.join(new_seq)      
-
-    def find_out_of_frame_list(self, sequence):
-        """
-        Takes in a sequence (str) and returns a list of indices where the out-of-frame AUG codon is found.
-
-        Parameters
-        ----------
-        sequence : str
-            The input sequence to search for AUG codons.
-
-        Returns
-        -------
-        pos : list
-            A list of integers representing the indices of out-of-frame AUG codons in the sequence.
-
-        """
-        pos = []
-        index = -1
-
-        for codon in START_CODON:
-            index = -1
-
-            while True:
-                index = sequence.find(codon, index + 1)
-                if index == -1:
-                    break
-
-                if index%3 != 0:
-                    pos.append(index)
-    
-        return pos
-
-
-    def return_key(self, codon):
-        '''
-        Takes in codon sequence and return the key (str) - amino acid
-
-        Parameters
-        ----------
-            codon : str
-
-        Returns
-        -------
-            key (str)
-
-        '''
-        key = ""
-
-        for char, value in CODON_LIST.items():
-            if codon in value:
-                key = char
-                break
-
-        return key
-    
-    def get_alternative_codon(self, original_codon):
-        '''
-        Takes in original_codon (ex: 'GCC', 'GAG', 'TCA') then return:
-            1. the codon which produce the key amino acid with highest fraction (other than the original codon itself)
-            2. The fraction of that codon
-
-        Sample code: get_aa_key('GCC')
-        Output: 'GCT', 0.2301414614526459 
-
-        Parameters
-        ----------
-            original_codon : str
-
-        Returns
-        -------
-            codon (str)
-            value (int)
-
-        '''
-        # Find the corresponding amino acid (ex: 'A', 'R', 'N')
-        ori_codon = self.return_key(original_codon)
-
-        # Get all the possible codons which product the key (ex: ['CAC': 0.5742015169781323, 'CAT': 0.4257984830218677])
-        codons = list(CODON_DICT[ori_codon].keys())
-        index = 0
-
-        '''
-        If any of the following condition is met, then increase index by 1 and choose the next possible codon instead
-            1. If the alternative codon is the same as the original codon
-            2. If the alternatives and the original codon both ends with A or starts with TG (to avoid potential out-of-frame AUG)
-        
-        '''
-        # If the codon is the same as the original one and there's an alternative, get to the next one
-
-        if len(codons) > 1 and codons[0] == original_codon:
-            index += 1
-
-        while (original_codon[2] == 'A' and codons[index][2] == 'A') or (original_codon[1:3] == 'TG' and codons[index][1:3] == 'TG'):
-            if len(codons) > index +1:
-                index += 1
-            else:
-                self.error_code = -1;
-                break
-    
-
-        # The fraction of the new codon
-        value = CODON_DICT[ori_codon][codons[index]]
-
-        return codons[index], value
-        
-    def raiseWarning(self, error):
-        '''
-        Raise error and append errors in error_list using 
-        
-        Format "error" (i - start index, j -  last index) so user can parse the list and get the index if needed
-        Ex: AUG at [2] cannot be modified. Consider mutate/remove the sequence. (0, 1)
-
-        Parameters
-        ----------
-            error : f string
-
-        Returns
-        -------
-            warning
-
-        '''
-        error_message = error
-        if self.round == 10 and error_message not in self.error_list:
-            self.error_list.append(error_message) # Append error message to error_list
-            warnings.warn(error_message)
- 
-                        

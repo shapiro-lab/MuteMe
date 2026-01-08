@@ -15,4 +15,10 @@ dependencies:
   - pandas
   - cutadapt
   - seqmagick
-  - pip
+  - scikit-learn
+  - pip:
+    - aaindex
+
+  
+
+
