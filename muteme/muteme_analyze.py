@@ -41,7 +41,34 @@ def check_mutation(wt_aa_seq, mut_aa_seq):
 
 
 def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_model_set=None, remove_outliers=True, jaccard_bottom_perc=0.5, jaccard_top_perc=0.25, jaccard_dissim_top_perc=0.3, outlier_std_cutoff=2.0, bandit_factor=3):
-    """Analysis of muteme pipeline outputs and predictions."""
+    """Analysis of muteme pipeline outputs and predictions.
+    
+    Parameters
+    ----------
+    EXP_DIR : str
+        Path to experiment directory where analysis outputs will be saved.
+    dms_input_path : str
+        Path to DMS input CSV file used for predictions.
+    muteme_obj : Muteme
+        Muteme object used for the experiment.
+    models_list : list, optional
+        List of model directories to include in analysis. If None, all models in output directory are used.
+    final_model_set : list, optional
+        List of final selected models for analysis. If None, models will be down-selected based on dissimilarity.
+    remove_outliers : bool, optional
+        Whether to remove outlier models based on bottom Jaccard overlap. Default is True.
+    jaccard_bottom_perc : float, optional
+        Percentile for bottom Jaccard overlap calculations. Default is 0.5 (50th percentile).
+    jaccard_top_perc : float, optional
+        Percentile for top Jaccard overlap calculations. Default is 0.25 (25th percentile).
+    jaccard_dissim_top_perc : float, optional
+        Percentile for top Jaccard dissimilarity calculations during model down-selection. Default is 0.3 (30th percentile).
+    outlier_std_cutoff : float, optional
+        Number of standard deviations to use for outlier detection based on mean bottom Jaccard overlap. Default is 2.0.
+    bandit_factor : float, optional
+        Factor to scale the standard deviation when selecting mutants for experimental testing. Default is 3.
+        """
+    
 
     # create file structure for analysis
     os.makedirs(EXP_DIR, exist_ok=True)
@@ -249,6 +276,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
 
     print("Identifying model outliers by position...")
     # determine if there are any outlier models based on mean bottom jaccard per position
+    # this is bonus information, we won't use it to remove models from analysis
     for position in master_df['position'].unique():
         pos_df = master_df[master_df['position'] == position]
         bottom_jac_df = mmutils.calc_jaccard_matrix(pos_df, all_model_cols, percentile=bottom_perc, mode="bottom")
@@ -318,6 +346,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         mmutils.plot_mean_jaccard(mean_top_jack_df, title=f"{class_type} Mean Jaccard Top {top_perc} Percentile", savepath=save_path)
         plt.close()
 
+    
     if final_model_set is None:
         ##### DOWNSELECT TO TWO MODELS PER ARCHITECTURE #########
         print("Down-selecting to two models per architecture based on dissimilarity of predictions...\n")
