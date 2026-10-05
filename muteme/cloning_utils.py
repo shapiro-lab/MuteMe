@@ -229,3 +229,54 @@ def site_directed_mutagenesis_plasmid(fwd_primer, rev_primer, template,name, out
     output_file = outfile_path
     with open(output_file, "w") as genbank_file:
         SeqIO.write(product_record, genbank_file, "genbank")
+
+
+def calc_total_jsd(log_probs_df1, log_probs_df2):
+    """
+    Calculate the total Jensen–Shannon divergence (JSD) between two log probability matrices using vectorized operations.
+    Each input DataFrame is expected to have shape (20, L) where each column represents
+    a probability distribution (stored as log probabilities) over the 20 canonical amino acids.
+    The function computes the Jensen–Shannon divergence for all columns simultaneously using
+    vectorized operations for better performance.
+    
+    Parameters:
+    -----------
+    log_probs_df1: pd.DataFrame
+        Log probability matrix for distribution P (shape: 20 x L).
+    log_probs_df2: pd.DataFrame
+        Log probability matrix for distribution Q (shape: 20 x L).
+
+    Returns:
+    --------
+    float: Total Jensen–Shannon divergence summed over all columns.
+    """
+    # Convert DataFrames to numpy arrays
+    log_probs1 = log_probs_df1.to_numpy()  # shape (20, L)
+    log_probs2 = log_probs_df2.to_numpy()  # shape (20, L)
+    # Convert log probabilities to probabilities and normalize in one step
+    # Using log-sum-exp trick for numerical stability
+    max_log_probs1 = np.max(log_probs1, axis=0, keepdims=True)
+    max_log_probs2 = np.max(log_probs2, axis=0, keepdims=True)
+    P = np.exp(log_probs1 - max_log_probs1)
+    Q = np.exp(log_probs2 - max_log_probs2)
+    # Normalize each distribution
+    P = P / np.sum(P, axis=0, keepdims=True)
+    Q = Q / np.sum(Q, axis=0, keepdims=True)
+    # Compute M = (P + Q) / 2 for all columns at once
+    M = 0.5 * (P + Q)
+    # Compute KL divergence for P||M and Q||M for all columns simultaneously
+    # Using log probabilities for better numerical stability
+    log_P = np.log(P + 1e-12)
+    log_Q = np.log(Q + 1e-12)
+    log_M = np.log(M + 1e-12)
+    # Compute KL(P||M) and KL(Q||M) for all columns
+    kl_pm = np.sum(P * (log_P - log_M), axis=0)
+    kl_qm = np.sum(Q * (log_Q - log_M), axis=0)
+    # Compute JSD = 0.5 * (KL(P||M) + KL(Q||M)) for all columns
+    jsd = 0.5 * (kl_pm + kl_qm)
+    # Sum over all columns
+    print(log_probs_df1.columns)
+    plt.bar(log_probs_df1.columns, jsd)
+    plt.xticks(log_probs_df1.columns, rotation=90)
+
+    return float(np.sum(jsd)), jsd

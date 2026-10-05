@@ -1,5 +1,4 @@
 """Main module."""
-
 import os
 import subprocess
 import pickle
@@ -41,18 +40,23 @@ TRANCEPTION_FORMAT_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'tranception_format_ms
 
 GLM2_EMBEDDINGS_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'glm2', 'glm2_embeddings.py')
 
+ROSETTA_RELAX_XML_PATH = os.path.join(BASE_DIR, 'vars', 'rosetta_relax_Frenz2020.xml')
+
+PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, 'parse_cart_ddg.py')
+
+PARSE_LIGAND_MPNN_PATH = os.path.join(BASE_DIR, 'parse_ligand_mpnn.py')
+
 # A list of canonical start codons.
-# Note: Future versions may include non-canonical start codons and will be appended to this list.
 START_CODON = ['ATG']
 
 # Load codon dictionary
-CODON_DICT_PATH = os.path.join("/central/groups/shapirolab/idev/data/semper_mutate/packages/", 'codon_dict.pkl')
+CODON_DICT_PATH = os.path.join(BASE_DIR, 'vars', 'codon_dict.pkl')
 
 with open(CODON_DICT_PATH, 'rb') as file:
     CODON_DICT = pickle.load(file)
 
 # Load codon list
-CODON_LIST_PATH = os.path.join("/central/groups/shapirolab/idev/data/semper_mutate/packages/", 'codon_list.pkl')
+CODON_LIST_PATH = os.path.join(BASE_DIR, 'vars', 'codon_list.pkl')
 if not os.path.exists(CODON_LIST_PATH):
     raise FileNotFoundError(f"Codon list (.pkl) file not found: {CODON_LIST_PATH}")
 
@@ -61,12 +65,6 @@ with open(CODON_LIST_PATH, 'rb') as file:
 
 if CODON_LIST == {}:
     raise ValueError("codon_list is empty")
-
-ROSETTA_RELAX_XML_PATH = os.path.join(BASE_DIR, 'vars', 'rosetta_relax_Frenz2020.xml')
-
-PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, 'parse_cart_ddg.py')
-
-PARSE_LIGAND_MPNN_PATH = os.path.join(BASE_DIR, 'parse_ligand_mpnn.py')
 
 # Helper Functions
 def write_script(script_path, script_content):
@@ -189,57 +187,6 @@ def create_msa_log_prob_df(alignment_path, character_set=AMINO_ACIDS):
 
     return log_normalized_df
 
- 
-def calc_total_jsd(log_probs_df1, log_probs_df2):
-    """
-    Calculate the total Jensen–Shannon divergence (JSD) between two log probability matrices using vectorized operations.
-    Each input DataFrame is expected to have shape (20, L) where each column represents
-    a probability distribution (stored as log probabilities) over the 20 canonical amino acids.
-    The function computes the Jensen–Shannon divergence for all columns simultaneously using
-    vectorized operations for better performance.
-    
-    Parameters:
-    -----------
-    log_probs_df1: pd.DataFrame
-        Log probability matrix for distribution P (shape: 20 x L).
-    log_probs_df2: pd.DataFrame
-        Log probability matrix for distribution Q (shape: 20 x L).
-
-    Returns:
-    --------
-    float: Total Jensen–Shannon divergence summed over all columns.
-    """
-    # Convert DataFrames to numpy arrays
-    log_probs1 = log_probs_df1.to_numpy()  # shape (20, L)
-    log_probs2 = log_probs_df2.to_numpy()  # shape (20, L)
-    # Convert log probabilities to probabilities and normalize in one step
-    # Using log-sum-exp trick for numerical stability
-    max_log_probs1 = np.max(log_probs1, axis=0, keepdims=True)
-    max_log_probs2 = np.max(log_probs2, axis=0, keepdims=True)
-    P = np.exp(log_probs1 - max_log_probs1)
-    Q = np.exp(log_probs2 - max_log_probs2)
-    # Normalize each distribution
-    P = P / np.sum(P, axis=0, keepdims=True)
-    Q = Q / np.sum(Q, axis=0, keepdims=True)
-    # Compute M = (P + Q) / 2 for all columns at once
-    M = 0.5 * (P + Q)
-    # Compute KL divergence for P||M and Q||M for all columns simultaneously
-    # Using log probabilities for better numerical stability
-    log_P = np.log(P + 1e-12)
-    log_Q = np.log(Q + 1e-12)
-    log_M = np.log(M + 1e-12)
-    # Compute KL(P||M) and KL(Q||M) for all columns
-    kl_pm = np.sum(P * (log_P - log_M), axis=0)
-    kl_qm = np.sum(Q * (log_Q - log_M), axis=0)
-    # Compute JSD = 0.5 * (KL(P||M) + KL(Q||M)) for all columns
-    jsd = 0.5 * (kl_pm + kl_qm)
-    # Sum over all columns
-    print(log_probs_df1.columns)
-    plt.bar(log_probs_df1.columns, jsd)
-    plt.xticks(log_probs_df1.columns, rotation=90)
-
-    return float(np.sum(jsd)), jsd
-
 def get_mutation_string(wt_seq, mut_seq):
     if len(wt_seq) != len(mut_seq):
         raise ValueError("Sequences must be the same length for substitution-based mutations.")
@@ -252,10 +199,10 @@ def get_mutation_string(wt_seq, mut_seq):
     return ",".join(mutations) if mutations else "WT"
 
 
-
 class MuteMe():
-    """Class object 
-    
+    """Class object for handling mutational analysis of amino acid sequences.
+
+    This class provides methods for initializing a sequence, identifying indices of methionines.
     """
 
     def __init__(self, user_seq_id, user_seq, wrap_val=0):
@@ -349,7 +296,7 @@ class MuteMe():
             freq = freq * float(codon[1])
         return freq
     
-       # the following functions are used to modify the sequence to ensure that the TIS is out-of-frame and has the lowest efficiency possible
+       # the following functions are used to modify an input nucleotide sequence to ensure that there are no out-of-frame AUG codons
     def remove_out_of_frame_start(self, sequence_input):
         """
         Return the modfied sequence with lower efficiency (if any) of the nucleotide sequence.
@@ -1058,30 +1005,30 @@ class MuteMe():
         job_name=f"process_franz_cartddg_{job_name_str}"
 
         slurm_script = textwrap.dedent(f"""\
-    #!/bin/bash
-    #SBATCH --job-name={job_name}
-    #SBATCH --time=2-00:00:00
-    ## /SBATCH -p general
-    #SBATCH --nodes=1
-    #SBATCH --ntasks=1
-    #SBATCH --cpus-per-task=4
-    #SBATCH --mem=6G
+        #!/bin/bash
+        #SBATCH --job-name={job_name}
+        #SBATCH --time=2-00:00:00
+        ## /SBATCH -p general
+        #SBATCH --nodes=1
+        #SBATCH --ntasks=1
+        #SBATCH --cpus-per-task=4
+        #SBATCH --mem=6G
 
-    #SBATCH --output={ddg_files_dir}/{job_name}_%j.out
-    #SBATCH --error={ddg_files_dir}/{job_name}_%j.err
-    #SBATCH --mail-user=idev@caltech.edu
+        #SBATCH --output={ddg_files_dir}/{job_name}_%j.out
+        #SBATCH --error={ddg_files_dir}/{job_name}_%j.err
+        #SBATCH --mail-user=idev@caltech.edu
 
 
-    source activate muteme_env  # Load any required modules
+        source activate muteme_env  # Load any required modules
 
-    python {PARSE_CARTDDG_PATH} --ddg_files_dir "{ddg_files_dir}" \\
-                                --wt_aa_seq "{self.seq}" \\
-                                --output_file "{output_path}" \\
-                                --name_col 2 \\
-                                --total_col 3 \\
-                                
-    
-    """)
+        python {PARSE_CARTDDG_PATH} --ddg_files_dir "{ddg_files_dir}" \\
+                                    --wt_aa_seq "{self.seq}" \\
+                                    --output_file "{output_path}" \\
+                                    --name_col 2 \\
+                                    --total_col 3 \\
+                                    
+        
+        """)
         # Write the script to a file
         slurm_script_path = os.path.join(ddg_files_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
@@ -1319,7 +1266,6 @@ class MuteMe():
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
         #SBATCH --mail-user=idev@caltech.edu
-
 
         source activate {env_path}  # Load any required modules
 
