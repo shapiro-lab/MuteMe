@@ -1,207 +1,0 @@
-+ source /resnick/groups/shapirolab/jkwon/installs/miniconda3/etc/profile.d/conda.sh
-++ export CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ export _CE_M=
-++ _CE_M=
-++ export _CE_CONDA=
-++ _CE_CONDA=
-++ export CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ '[' -z x ']'
-+ conda activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+ local cmd=activate
-+ case "$cmd" in
-+ __conda_activate activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+ '[' -n '' ']'
-+ local ask_conda
-++ PS1=
-++ __conda_exe shell.posix activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-++ /resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda shell.posix activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+ ask_conda='. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libxml2_deactivate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libglib_deactivate.sh"
-PS1='\''(esmfold_3) '\''
-export PATH='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin'\''
-export CONDA_PREFIX='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3'\''
-export CONDA_SHLVL='\''3'\''
-export CONDA_DEFAULT_ENV='\''esmfold_3'\''
-export CONDA_PROMPT_MODIFIER='\''(esmfold_3) '\''
-export CONDA_PREFIX_2='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox'\''
-export CONDA_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda'\''
-export _CE_M='\'''\''
-export _CE_CONDA='\'''\''
-export CONDA_PYTHON_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python'\''
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libblas_mkl_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libglib_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libxml2_activate.sh"'
-+ eval '. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libxml2_deactivate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libglib_deactivate.sh"
-PS1='\''(esmfold_3) '\''
-export PATH='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin'\''
-export CONDA_PREFIX='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3'\''
-export CONDA_SHLVL='\''3'\''
-export CONDA_DEFAULT_ENV='\''esmfold_3'\''
-export CONDA_PROMPT_MODIFIER='\''(esmfold_3) '\''
-export CONDA_PREFIX_2='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox'\''
-export CONDA_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda'\''
-export _CE_M='\'''\''
-export _CE_CONDA='\'''\''
-export CONDA_PYTHON_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python'\''
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libblas_mkl_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libglib_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libxml2_activate.sh"'
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libxml2_deactivate.sh
-+++ test -n ''
-+++ unset XML_CATALOG_FILES
-+++ unset xml_catalog_files_libxml2
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libglib_deactivate.sh
-+++ export GSETTINGS_SCHEMA_DIR=
-+++ GSETTINGS_SCHEMA_DIR=
-+++ unset GSETTINGS_SCHEMA_DIR_CONDA_BACKUP
-+++ '[' -z ']'
-+++ unset GSETTINGS_SCHEMA_DIR
-++ PS1='(esmfold_3) '
-++ export PATH=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin
-++ PATH=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin
-++ export CONDA_PREFIX=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-++ CONDA_PREFIX=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-++ export CONDA_SHLVL=3
-++ CONDA_SHLVL=3
-++ export CONDA_DEFAULT_ENV=esmfold_3
-++ CONDA_DEFAULT_ENV=esmfold_3
-++ export 'CONDA_PROMPT_MODIFIER=(esmfold_3) '
-++ CONDA_PROMPT_MODIFIER='(esmfold_3) '
-++ export CONDA_PREFIX_2=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox
-++ CONDA_PREFIX_2=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox
-++ export CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ export _CE_M=
-++ _CE_M=
-++ export _CE_CONDA=
-++ _CE_CONDA=
-++ export CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libblas_mkl_activate.sh
-+++ export CONDA_MKL_INTERFACE_LAYER_BACKUP=
-+++ CONDA_MKL_INTERFACE_LAYER_BACKUP=
-+++ export MKL_INTERFACE_LAYER=LP64,GNU
-+++ MKL_INTERFACE_LAYER=LP64,GNU
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libglib_activate.sh
-+++ export GSETTINGS_SCHEMA_DIR_CONDA_BACKUP=
-+++ GSETTINGS_SCHEMA_DIR_CONDA_BACKUP=
-+++ export GSETTINGS_SCHEMA_DIR=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/share/glib-2.0/schemas
-+++ GSETTINGS_SCHEMA_DIR=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/share/glib-2.0/schemas
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libxml2_activate.sh
-+++ test -n ''
-+++ xml_catalog_files_libxml2=
-+++ XML_CATALOG_FILES=
-+++ conda_catalog_files=
-+++ ifs_libxml2=' 	
-'
-+++ IFS=' '
-+++ rem=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+++ for pre in ${rem}
-+++ test '' = /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+++ conda_catalog_files=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+++ rem=
-+++ IFS=' 	
-'
-+++ conda_catalog_files='file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/xml/catalog file:///etc/xml/catalog'
-+++ export 'XML_CATALOG_FILES=file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/xml/catalog file:///etc/xml/catalog'
-+++ XML_CATALOG_FILES='file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/xml/catalog file:///etc/xml/catalog'
-+++ unset conda_catalog_files ifs_libxml2 rem
-+ __conda_hashr
-+ '[' -n '' ']'
-+ '[' -n '' ']'
-+ hash -r
-+ MODEL=esm2_t48_15B_UR50D
-+ SEQ=MVLPTRPQTNSSRTINTSTQGSTLADILERVLDKGIVIAGDISISIASTELVHIRIRLLISSVDKAKEMGINWWESDPYLSTKAQRLVEENQQLQHRLESLEAKLNSLTSSSVKEEIPLAADVKDDLYQTSAKIPSPVDTPIEVLDFQAQSSGGTPPYVNTSMEILDFQAQTSAESSSPVGSTVEILDFQAQTSEESSSPVVSTVEILDFQAQTSEESSSPVGSTVEILDFQAQTSEEIPSSVDPAIDV
-+ DMS_IN=/resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpJ/GvpJ_dms_input.csv
-+ MUT_COL=mutant
-+ DMS_OUT=/resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpJ/15B_GvpJ_esm2_scores.csv
-+ OFFSET=1
-+ STRATEGY=masked-marginals
-+ export CUDA_VISIBLE_DEVICES=
-+ CUDA_VISIBLE_DEVICES=
-+ python /resnick/groups/shapirolab/jkwon/installs/esm/examples/variant-prediction/predict_cpu.py --model-location esm2_t48_15B_UR50D --sequence MVLPTRPQTNSSRTINTSTQGSTLADILERVLDKGIVIAGDISISIASTELVHIRIRLLISSVDKAKEMGINWWESDPYLSTKAQRLVEENQQLQHRLESLEAKLNSLTSSSVKEEIPLAADVKDDLYQTSAKIPSPVDTPIEVLDFQAQSSGGTPPYVNTSMEILDFQAQTSAESSSPVGSTVEILDFQAQTSEESSSPVVSTVEILDFQAQTSEESSSPVGSTVEILDFQAQTSEEIPSSVDPAIDV --dms-input /resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpJ/GvpJ_dms_input.csv --mutation-col mutant --dms-output /resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpJ/15B_GvpJ_esm2_scores.csv --offset-idx 1 --scoring-strategy masked-marginals --nogpu
-starting esm2_t48_15B_UR50D predictions
-  0%|          | 0/251 [00:00<?, ?it/s]  0%|          | 1/251 [00:04<20:44,  4.98s/it]  1%|          | 2/251 [00:09<20:38,  4.97s/it]  1%|          | 3/251 [00:16<22:58,  5.56s/it]  2%|▏         | 4/251 [00:23<25:06,  6.10s/it]  2%|▏         | 5/251 [00:30<26:32,  6.47s/it]  2%|▏         | 6/251 [00:37<27:02,  6.62s/it]  3%|▎         | 7/251 [00:42<24:53,  6.12s/it]  3%|▎         | 8/251 [00:47<23:31,  5.81s/it]  4%|▎         | 9/251 [00:52<22:21,  5.54s/it]  4%|▍         | 10/251 [00:57<21:39,  5.39s/it]  4%|▍         | 11/251 [01:02<21:21,  5.34s/it]  5%|▍         | 12/251 [01:07<21:01,  5.28s/it]  5%|▌         | 13/251 [01:13<21:14,  5.35s/it]  6%|▌         | 14/251 [01:18<21:24,  5.42s/it]  6%|▌         | 15/251 [01:24<21:10,  5.38s/it]  6%|▋         | 16/251 [01:29<20:45,  5.30s/it]  7%|▋         | 17/251 [01:34<20:37,  5.29s/it]  7%|▋         | 18/251 [01:39<20:25,  5.26s/it]  8%|▊         | 19/251 [01:44<20:00,  5.17s/it]  8%|▊         | 20/251 [01:49<19:26,  5.05s/it]  8%|▊         | 21/251 [01:54<19:03,  4.97s/it]  9%|▉         | 22/251 [01:59<18:44,  4.91s/it]  9%|▉         | 23/251 [02:03<18:42,  4.93s/it] 10%|▉         | 24/251 [02:08<18:28,  4.88s/it] 10%|▉         | 25/251 [02:13<18:42,  4.97s/it] 10%|█         | 26/251 [02:18<18:24,  4.91s/it] 11%|█         | 27/251 [02:23<18:08,  4.86s/it] 11%|█         | 28/251 [02:28<17:53,  4.81s/it] 12%|█▏        | 29/251 [02:32<17:42,  4.79s/it] 12%|█▏        | 30/251 [02:37<17:31,  4.76s/it] 12%|█▏        | 31/251 [02:42<17:26,  4.76s/it] 13%|█▎        | 32/251 [02:47<17:42,  4.85s/it] 13%|█▎        | 33/251 [02:52<17:31,  4.82s/it] 14%|█▎        | 34/251 [02:56<17:22,  4.80s/it] 14%|█▍        | 35/251 [03:01<17:13,  4.78s/it] 14%|█▍        | 36/251 [03:06<17:07,  4.78s/it] 15%|█▍        | 37/251 [03:11<17:27,  4.89s/it] 15%|█▌        | 38/251 [03:16<17:10,  4.84s/it] 16%|█▌        | 39/251 [03:21<17:00,  4.81s/it] 16%|█▌        | 40/251 [03:25<16:49,  4.79s/it] 16%|█▋        | 41/251 [03:30<16:40,  4.77s/it] 17%|█▋        | 42/251 [03:35<16:34,  4.76s/it] 17%|█▋        | 43/251 [03:40<16:41,  4.81s/it] 18%|█▊        | 44/251 [03:45<16:40,  4.83s/it] 18%|█▊        | 45/251 [03:49<16:36,  4.84s/it] 18%|█▊        | 46/251 [03:54<16:34,  4.85s/it] 19%|█▊        | 47/251 [03:59<16:36,  4.88s/it] 19%|█▉        | 48/251 [04:04<16:25,  4.86s/it] 20%|█▉        | 49/251 [04:09<16:28,  4.89s/it] 20%|█▉        | 50/251 [04:14<16:42,  4.99s/it] 20%|██        | 51/251 [04:19<16:38,  4.99s/it] 21%|██        | 52/251 [04:24<16:26,  4.96s/it] 21%|██        | 53/251 [04:29<16:18,  4.94s/it] 22%|██▏       | 54/251 [04:34<16:13,  4.94s/it] 22%|██▏       | 55/251 [04:39<16:04,  4.92s/it] 22%|██▏       | 56/251 [04:44<15:59,  4.92s/it] 23%|██▎       | 57/251 [04:49<16:00,  4.95s/it] 23%|██▎       | 58/251 [04:54<16:01,  4.98s/it] 24%|██▎       | 59/251 [04:59<15:52,  4.96s/it] 24%|██▍       | 60/251 [05:04<15:52,  4.99s/it] 24%|██▍       | 61/251 [05:09<15:48,  4.99s/it] 25%|██▍       | 62/251 [05:14<16:04,  5.11s/it] 25%|██▌       | 63/251 [05:19<15:38,  4.99s/it] 25%|██▌       | 64/251 [05:24<15:15,  4.90s/it] 26%|██▌       | 65/251 [05:28<15:00,  4.84s/it] 26%|██▋       | 66/251 [05:33<14:46,  4.79s/it] 27%|██▋       | 67/251 [05:38<14:37,  4.77s/it] 27%|██▋       | 68/251 [05:42<14:30,  4.76s/it] 27%|██▋       | 69/251 [05:47<14:21,  4.74s/it] 28%|██▊       | 70/251 [05:52<14:14,  4.72s/it] 28%|██▊       | 71/251 [05:56<14:09,  4.72s/it] 29%|██▊       | 72/251 [06:01<14:04,  4.72s/it] 29%|██▉       | 73/251 [06:06<13:59,  4.72s/it] 29%|██▉       | 74/251 [06:11<13:58,  4.74s/it] 30%|██▉       | 75/251 [06:15<13:55,  4.75s/it] 30%|███       | 76/251 [06:20<13:47,  4.73s/it] 31%|███       | 77/251 [06:25<13:41,  4.72s/it] 31%|███       | 78/251 [06:30<13:34,  4.71s/it] 31%|███▏      | 79/251 [06:34<13:28,  4.70s/it] 32%|███▏      | 80/251 [06:40<14:16,  5.01s/it] 32%|███▏      | 81/251 [06:45<14:04,  4.97s/it] 33%|███▎      | 82/251 [06:49<13:43,  4.87s/it] 33%|███▎      | 83/251 [06:54<13:30,  4.82s/it] 33%|███▎      | 84/251 [06:59<13:18,  4.78s/it] 34%|███▍      | 85/251 [07:04<13:11,  4.77s/it] 34%|███▍      | 86/251 [07:08<13:04,  4.75s/it] 35%|███▍      | 87/251 [07:13<13:13,  4.84s/it] 35%|███▌      | 88/251 [07:18<13:02,  4.80s/it] 35%|███▌      | 89/251 [07:23<12:53,  4.78s/it] 36%|███▌      | 90/251 [07:28<13:00,  4.85s/it] 36%|███▋      | 91/251 [07:33<12:47,  4.80s/it] 37%|███▋      | 92/251 [07:37<12:38,  4.77s/it] 37%|███▋      | 93/251 [07:42<12:33,  4.77s/it] 37%|███▋      | 94/251 [07:47<12:48,  4.90s/it] 38%|███▊      | 95/251 [07:52<12:35,  4.84s/it] 38%|███▊      | 96/251 [07:57<12:25,  4.81s/it] 39%|███▊      | 97/251 [08:01<12:15,  4.77s/it] 39%|███▉      | 98/251 [08:06<12:06,  4.75s/it] 39%|███▉      | 99/251 [08:11<12:16,  4.85s/it] 40%|███▉      | 100/251 [08:16<12:12,  4.85s/it] 40%|████      | 101/251 [08:21<12:09,  4.86s/it] 41%|████      | 102/251 [08:26<12:09,  4.90s/it] 41%|████      | 103/251 [08:31<12:03,  4.89s/it] 41%|████▏     | 104/251 [08:36<11:57,  4.88s/it] 42%|████▏     | 105/251 [08:40<11:52,  4.88s/it] 42%|████▏     | 106/251 [08:45<11:53,  4.92s/it] 43%|████▎     | 107/251 [08:50<11:49,  4.93s/it] 43%|████▎     | 108/251 [08:55<11:43,  4.92s/it] 43%|████▎     | 109/251 [09:00<11:50,  5.00s/it] 44%|████▍     | 110/251 [09:05<11:37,  4.95s/it] 44%|████▍     | 111/251 [09:10<11:33,  4.95s/it] 45%|████▍     | 112/251 [09:15<11:37,  5.02s/it] 45%|████▌     | 113/251 [09:20<11:24,  4.96s/it] 45%|████▌     | 114/251 [09:25<11:25,  5.01s/it] 46%|████▌     | 115/251 [09:30<11:14,  4.96s/it] 46%|████▌     | 116/251 [09:35<11:02,  4.91s/it] 47%|████▋     | 117/251 [09:40<10:59,  4.92s/it] 47%|████▋     | 118/251 [09:45<10:56,  4.94s/it] 47%|████▋     | 119/251 [09:50<10:50,  4.93s/it] 48%|████▊     | 120/251 [09:55<10:43,  4.91s/it] 48%|████▊     | 121/251 [10:00<10:34,  4.88s/it] 49%|████▊     | 122/251 [10:05<10:34,  4.92s/it] 49%|████▉     | 123/251 [10:10<10:57,  5.14s/it] 49%|████▉     | 124/251 [10:15<10:50,  5.13s/it] 50%|████▉     | 125/251 [10:20<10:29,  4.99s/it] 50%|█████     | 126/251 [10:25<10:11,  4.89s/it] 51%|█████     | 127/251 [10:29<10:00,  4.84s/it] 51%|█████     | 128/251 [10:34<09:49,  4.79s/it] 51%|█████▏    | 129/251 [10:39<09:40,  4.76s/it] 52%|█████▏    | 130/251 [10:43<09:33,  4.74s/it] 52%|█████▏    | 131/251 [10:48<09:26,  4.72s/it] 53%|█████▎    | 132/251 [10:53<09:20,  4.71s/it] 53%|█████▎    | 133/251 [10:57<09:15,  4.71s/it] 53%|█████▎    | 134/251 [11:02<09:10,  4.70s/it] 54%|█████▍    | 135/251 [11:07<09:05,  4.70s/it] 54%|█████▍    | 136/251 [11:12<09:10,  4.78s/it] 55%|█████▍    | 137/251 [11:17<09:02,  4.76s/it] 55%|█████▍    | 138/251 [11:21<08:56,  4.75s/it] 55%|█████▌    | 139/251 [11:26<08:49,  4.73s/it] 56%|█████▌    | 140/251 [11:31<08:43,  4.72s/it] 56%|█████▌    | 141/251 [11:35<08:37,  4.71s/it] 57%|█████▋    | 142/251 [11:40<08:32,  4.70s/it] 57%|█████▋    | 143/251 [11:45<08:28,  4.71s/it] 57%|█████▋    | 144/251 [11:49<08:23,  4.71s/it] 58%|█████▊    | 145/251 [11:54<08:18,  4.70s/it] 58%|█████▊    | 146/251 [11:59<08:13,  4.70s/it] 59%|█████▊    | 147/251 [12:04<08:08,  4.70s/it] 59%|█████▉    | 148/251 [12:08<08:03,  4.69s/it] 59%|█████▉    | 149/251 [12:14<08:38,  5.09s/it] 60%|█████▉    | 150/251 [12:19<08:21,  4.97s/it] 60%|██████    | 151/251 [12:24<08:08,  4.89s/it] 61%|██████    | 152/251 [12:28<07:58,  4.83s/it] 61%|██████    | 153/251 [12:33<07:49,  4.79s/it] 61%|██████▏   | 154/251 [12:38<07:41,  4.76s/it] 62%|██████▏   | 155/251 [12:42<07:36,  4.76s/it] 62%|██████▏   | 156/251 [12:48<07:41,  4.86s/it] 63%|██████▎   | 157/251 [12:52<07:32,  4.81s/it] 63%|██████▎   | 158/251 [12:57<07:24,  4.78s/it] 63%|██████▎   | 159/251 [13:02<07:17,  4.76s/it] 64%|██████▎   | 160/251 [13:06<07:11,  4.74s/it] 64%|██████▍   | 161/251 [13:11<07:11,  4.80s/it] 65%|██████▍   | 162/251 [13:16<07:06,  4.79s/it] 65%|██████▍   | 163/251 [13:21<06:58,  4.76s/it] 65%|██████▌   | 164/251 [13:25<06:52,  4.74s/it] 66%|██████▌   | 165/251 [13:30<06:46,  4.72s/it] 66%|██████▌   | 166/251 [13:35<06:40,  4.71s/it] 67%|██████▋   | 167/251 [13:39<06:35,  4.70s/it] 67%|██████▋   | 168/251 [13:44<06:30,  4.71s/it] 67%|██████▋   | 169/251 [13:49<06:26,  4.71s/it] 68%|██████▊   | 170/251 [13:54<06:20,  4.70s/it] 68%|██████▊   | 171/251 [13:58<06:14,  4.68s/it] 69%|██████▊   | 172/251 [14:03<06:10,  4.69s/it] 69%|██████▉   | 173/251 [14:08<06:05,  4.69s/it] 69%|██████▉   | 174/251 [14:13<06:11,  4.82s/it] 70%|██████▉   | 175/251 [14:17<06:04,  4.79s/it] 70%|███████   | 176/251 [14:22<05:57,  4.76s/it] 71%|███████   | 177/251 [14:27<05:51,  4.74s/it] 71%|███████   | 178/251 [14:32<05:45,  4.73s/it] 71%|███████▏  | 179/251 [14:36<05:40,  4.72s/it] 72%|███████▏  | 180/251 [14:41<05:36,  4.74s/it] 72%|███████▏  | 181/251 [14:46<05:32,  4.75s/it] 73%|███████▎  | 182/251 [14:51<05:29,  4.77s/it] 73%|███████▎  | 183/251 [14:55<05:24,  4.77s/it] 73%|███████▎  | 184/251 [15:00<05:19,  4.77s/it] 74%|███████▎  | 185/251 [15:05<05:14,  4.76s/it] 74%|███████▍  | 186/251 [15:10<05:09,  4.76s/it] 75%|███████▍  | 187/251 [15:15<05:11,  4.87s/it] 75%|███████▍  | 188/251 [15:20<05:05,  4.84s/it] 75%|███████▌  | 189/251 [15:24<04:59,  4.83s/it] 76%|███████▌  | 190/251 [15:29<04:52,  4.79s/it] 76%|███████▌  | 191/251 [15:34<04:47,  4.79s/it] 76%|███████▋  | 192/251 [15:39<04:41,  4.78s/it] 77%|███████▋  | 193/251 [15:43<04:38,  4.80s/it] 77%|███████▋  | 194/251 [15:48<04:32,  4.79s/it] 78%|███████▊  | 195/251 [15:53<04:27,  4.78s/it] 78%|███████▊  | 196/251 [15:58<04:22,  4.77s/it] 78%|███████▊  | 197/251 [16:02<04:17,  4.77s/it] 79%|███████▉  | 198/251 [16:07<04:13,  4.77s/it] 79%|███████▉  | 199/251 [16:12<04:13,  4.87s/it] 80%|███████▉  | 200/251 [16:17<04:07,  4.84s/it] 80%|████████  | 201/251 [16:22<04:00,  4.81s/it] 80%|████████  | 202/251 [16:27<03:55,  4.80s/it] 81%|████████  | 203/251 [16:31<03:50,  4.80s/it] 81%|████████▏ | 204/251 [16:36<03:44,  4.78s/it] 82%|████████▏ | 205/251 [16:41<03:39,  4.78s/it] 82%|████████▏ | 206/251 [16:46<03:35,  4.78s/it] 82%|████████▏ | 207/251 [16:51<03:30,  4.78s/it] 83%|████████▎ | 208/251 [16:55<03:25,  4.78s/it] 83%|████████▎ | 209/251 [17:00<03:20,  4.77s/it] 84%|████████▎ | 210/251 [17:05<03:15,  4.76s/it] 84%|████████▍ | 211/251 [17:10<03:14,  4.85s/it] 84%|████████▍ | 212/251 [17:15<03:13,  4.96s/it] 85%|████████▍ | 213/251 [17:20<03:06,  4.90s/it] 85%|████████▌ | 214/251 [17:25<02:59,  4.85s/it] 86%|████████▌ | 215/251 [17:30<02:56,  4.90s/it] 86%|████████▌ | 216/251 [17:34<02:50,  4.88s/it] 86%|████████▋ | 217/251 [17:39<02:45,  4.87s/it] 87%|████████▋ | 218/251 [17:45<02:48,  5.10s/it] 87%|████████▋ | 219/251 [17:52<03:03,  5.73s/it] 88%|████████▊ | 220/251 [17:57<02:48,  5.44s/it] 88%|████████▊ | 221/251 [18:02<02:43,  5.46s/it] 88%|████████▊ | 222/251 [18:07<02:35,  5.36s/it] 89%|████████▉ | 223/251 [18:13<02:31,  5.43s/it] 89%|████████▉ | 224/251 [18:18<02:26,  5.41s/it] 90%|████████▉ | 225/251 [18:23<02:14,  5.19s/it] 90%|█████████ | 226/251 [18:28<02:05,  5.04s/it] 90%|█████████ | 227/251 [18:32<01:58,  4.93s/it] 91%|█████████ | 228/251 [18:37<01:51,  4.85s/it] 91%|█████████ | 229/251 [18:42<01:46,  4.83s/it] 92%|█████████▏| 230/251 [18:47<01:40,  4.78s/it] 92%|█████████▏| 231/251 [18:51<01:35,  4.76s/it] 92%|█████████▏| 232/251 [18:56<01:29,  4.72s/it] 93%|█████████▎| 233/251 [19:01<01:28,  4.94s/it] 93%|█████████▎| 234/251 [19:06<01:22,  4.85s/it] 94%|█████████▎| 235/251 [19:11<01:16,  4.80s/it] 94%|█████████▍| 236/251 [19:16<01:15,  5.03s/it] 94%|█████████▍| 237/251 [19:21<01:08,  4.91s/it] 95%|█████████▍| 238/251 [19:26<01:02,  4.84s/it] 95%|█████████▌| 239/251 [19:30<00:57,  4.79s/it] 96%|█████████▌| 240/251 [19:35<00:52,  4.76s/it] 96%|█████████▌| 241/251 [19:40<00:47,  4.74s/it] 96%|█████████▋| 242/251 [19:44<00:42,  4.73s/it] 97%|█████████▋| 243/251 [19:49<00:37,  4.73s/it] 97%|█████████▋| 244/251 [19:54<00:33,  4.71s/it] 98%|█████████▊| 245/251 [19:58<00:28,  4.70s/it] 98%|█████████▊| 246/251 [20:03<00:23,  4.71s/it] 98%|█████████▊| 247/251 [20:08<00:18,  4.70s/it] 99%|█████████▉| 248/251 [20:14<00:15,  5.03s/it] 99%|█████████▉| 249/251 [20:18<00:09,  4.98s/it]100%|█████████▉| 250/251 [20:23<00:04,  4.89s/it]100%|██████████| 251/251 [20:28<00:00,  4.82s/it]100%|██████████| 251/251 [20:28<00:00,  4.89s/it]
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M

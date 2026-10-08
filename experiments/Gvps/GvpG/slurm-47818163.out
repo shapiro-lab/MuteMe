@@ -1,167 +1,0 @@
-+ source /resnick/groups/shapirolab/jkwon/installs/miniconda3/etc/profile.d/conda.sh
-++ export CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ export _CE_M=
-++ _CE_M=
-++ export _CE_CONDA=
-++ _CE_CONDA=
-++ export CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ '[' -z x ']'
-+ conda activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+ local cmd=activate
-+ case "$cmd" in
-+ __conda_activate activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+ '[' -n '' ']'
-+ local ask_conda
-++ PS1=
-++ __conda_exe shell.posix activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-++ /resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda shell.posix activate /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+ ask_conda='. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libxml2_deactivate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libglib_deactivate.sh"
-PS1='\''(esmfold_3) '\''
-export PATH='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin'\''
-export CONDA_PREFIX='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3'\''
-export CONDA_SHLVL='\''3'\''
-export CONDA_DEFAULT_ENV='\''esmfold_3'\''
-export CONDA_PROMPT_MODIFIER='\''(esmfold_3) '\''
-export CONDA_PREFIX_2='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox'\''
-export CONDA_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda'\''
-export _CE_M='\'''\''
-export _CE_CONDA='\'''\''
-export CONDA_PYTHON_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python'\''
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libblas_mkl_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libglib_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libxml2_activate.sh"'
-+ eval '. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libxml2_deactivate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libglib_deactivate.sh"
-PS1='\''(esmfold_3) '\''
-export PATH='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin'\''
-export CONDA_PREFIX='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3'\''
-export CONDA_SHLVL='\''3'\''
-export CONDA_DEFAULT_ENV='\''esmfold_3'\''
-export CONDA_PROMPT_MODIFIER='\''(esmfold_3) '\''
-export CONDA_PREFIX_2='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox'\''
-export CONDA_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda'\''
-export _CE_M='\'''\''
-export _CE_CONDA='\'''\''
-export CONDA_PYTHON_EXE='\''/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python'\''
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libblas_mkl_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libglib_activate.sh"
-. "/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libxml2_activate.sh"'
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libxml2_deactivate.sh
-+++ test -n ''
-+++ unset XML_CATALOG_FILES
-+++ unset xml_catalog_files_libxml2
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/etc/conda/deactivate.d/libglib_deactivate.sh
-+++ export GSETTINGS_SCHEMA_DIR=
-+++ GSETTINGS_SCHEMA_DIR=
-+++ unset GSETTINGS_SCHEMA_DIR_CONDA_BACKUP
-+++ '[' -z ']'
-+++ unset GSETTINGS_SCHEMA_DIR
-++ PS1='(esmfold_3) '
-++ export PATH=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin
-++ PATH=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/bin:/central/home/jkwon/.vscode-server/cli/servers/Stable-f1a4fb101478ce6ec82fe9627c43efbf9e98c813/server/bin/remote-cli:/central/software9/spack/bin:/central/slurm/install/current/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox/bin:/resnick/groups/shapirolab/jkwon/installs/miniconda3/condabin:/central/software9/spack/bin:/central/slurm/install/current/bin:/central/software9/Modules/bin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin:/usr/lpp/mmfs/bin:/opt/dell/srvadmin/bin:/home/jkwon/.local/bin:/home/jkwon/bin:/usr/lpp/mmfs/bin:/home/jkwon/.local/bin:/home/jkwon/bin
-++ export CONDA_PREFIX=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-++ CONDA_PREFIX=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-++ export CONDA_SHLVL=3
-++ CONDA_SHLVL=3
-++ export CONDA_DEFAULT_ENV=esmfold_3
-++ CONDA_DEFAULT_ENV=esmfold_3
-++ export 'CONDA_PROMPT_MODIFIER=(esmfold_3) '
-++ CONDA_PROMPT_MODIFIER='(esmfold_3) '
-++ export CONDA_PREFIX_2=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox
-++ CONDA_PREFIX_2=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/cloning_sandbox
-++ export CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ CONDA_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/conda
-++ export _CE_M=
-++ _CE_M=
-++ export _CE_CONDA=
-++ _CE_CONDA=
-++ export CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ CONDA_PYTHON_EXE=/resnick/groups/shapirolab/jkwon/installs/miniconda3/bin/python
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libblas_mkl_activate.sh
-+++ export CONDA_MKL_INTERFACE_LAYER_BACKUP=
-+++ CONDA_MKL_INTERFACE_LAYER_BACKUP=
-+++ export MKL_INTERFACE_LAYER=LP64,GNU
-+++ MKL_INTERFACE_LAYER=LP64,GNU
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libglib_activate.sh
-+++ export GSETTINGS_SCHEMA_DIR_CONDA_BACKUP=
-+++ GSETTINGS_SCHEMA_DIR_CONDA_BACKUP=
-+++ export GSETTINGS_SCHEMA_DIR=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/share/glib-2.0/schemas
-+++ GSETTINGS_SCHEMA_DIR=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/share/glib-2.0/schemas
-++ . /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/conda/activate.d/libxml2_activate.sh
-+++ test -n ''
-+++ xml_catalog_files_libxml2=
-+++ XML_CATALOG_FILES=
-+++ conda_catalog_files=
-+++ ifs_libxml2=' 	
-'
-+++ IFS=' '
-+++ rem=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+++ for pre in ${rem}
-+++ test '' = /resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+++ conda_catalog_files=/resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3
-+++ rem=
-+++ IFS=' 	
-'
-+++ conda_catalog_files='file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/xml/catalog file:///etc/xml/catalog'
-+++ export 'XML_CATALOG_FILES=file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/xml/catalog file:///etc/xml/catalog'
-+++ XML_CATALOG_FILES='file:///resnick/groups/shapirolab/jkwon/installs/miniconda3/envs/esmfold_3/etc/xml/catalog file:///etc/xml/catalog'
-+++ unset conda_catalog_files ifs_libxml2 rem
-+ __conda_hashr
-+ '[' -n '' ']'
-+ '[' -n '' ']'
-+ hash -r
-+ MODEL=esm2_t36_3B_UR50D
-+ SEQ=MVLTKLLLLPIMGPLNGVVWIAEQIQERTNTEFDAQENLHKQLLSLQLSFDIGEIGEEEFEIQEEEILLKIQALEEEARLELEAEQEEARLELEAEQEDFEYPPQFTAEVNKDQHLVLLP
-+ DMS_IN=/resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpG/GvpG_dms_input.csv
-+ MUT_COL=mutant
-+ DMS_OUT=/resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpG/3B_GvpG_esm2_scores.csv
-+ OFFSET=1
-+ STRATEGY=masked-marginals
-+ export CUDA_VISIBLE_DEVICES=
-+ CUDA_VISIBLE_DEVICES=
-+ python /resnick/groups/shapirolab/jkwon/installs/esm/examples/variant-prediction/predict_cpu.py --model-location esm2_t36_3B_UR50D --sequence MVLTKLLLLPIMGPLNGVVWIAEQIQERTNTEFDAQENLHKQLLSLQLSFDIGEIGEEEFEIQEEEILLKIQALEEEARLELEAEQEEARLELEAEQEDFEYPPQFTAEVNKDQHLVLLP --dms-input /resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpG/GvpG_dms_input.csv --mutation-col mutant --dms-output /resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/GvpG/3B_GvpG_esm2_scores.csv --offset-idx 1 --scoring-strategy masked-marginals --nogpu
-starting esm2_t36_3B_UR50D predictions
-  0%|          | 0/122 [00:00<?, ?it/s]  1%|          | 1/122 [00:01<02:02,  1.01s/it]  2%|▏         | 2/122 [00:01<01:38,  1.22it/s]  2%|▏         | 3/122 [00:02<01:28,  1.34it/s]  3%|▎         | 4/122 [00:02<01:22,  1.44it/s]  4%|▍         | 5/122 [00:03<01:25,  1.37it/s]  5%|▍         | 6/122 [00:04<01:38,  1.18it/s]  6%|▌         | 7/122 [00:05<01:28,  1.29it/s]  7%|▋         | 8/122 [00:06<01:21,  1.40it/s]  7%|▋         | 9/122 [00:06<01:17,  1.47it/s]  8%|▊         | 10/122 [00:07<01:13,  1.52it/s]  9%|▉         | 11/122 [00:07<01:11,  1.56it/s] 10%|▉         | 12/122 [00:08<01:08,  1.60it/s] 11%|█         | 13/122 [00:09<01:07,  1.62it/s] 11%|█▏        | 14/122 [00:09<01:07,  1.60it/s] 12%|█▏        | 15/122 [00:10<01:06,  1.60it/s] 13%|█▎        | 16/122 [00:11<01:18,  1.34it/s] 14%|█▍        | 17/122 [00:11<01:13,  1.43it/s] 15%|█▍        | 18/122 [00:12<01:09,  1.49it/s] 16%|█▌        | 19/122 [00:13<01:07,  1.53it/s] 16%|█▋        | 20/122 [00:13<01:05,  1.57it/s] 17%|█▋        | 21/122 [00:14<01:04,  1.58it/s] 18%|█▊        | 22/122 [00:15<01:04,  1.56it/s] 19%|█▉        | 23/122 [00:15<01:01,  1.60it/s] 20%|█▉        | 24/122 [00:16<00:59,  1.63it/s] 20%|██        | 25/122 [00:16<00:58,  1.65it/s] 21%|██▏       | 26/122 [00:17<00:58,  1.66it/s] 22%|██▏       | 27/122 [00:17<00:56,  1.67it/s] 23%|██▎       | 28/122 [00:18<00:56,  1.67it/s] 24%|██▍       | 29/122 [00:19<00:55,  1.67it/s] 25%|██▍       | 30/122 [00:19<00:56,  1.63it/s] 25%|██▌       | 31/122 [00:20<00:55,  1.65it/s] 26%|██▌       | 32/122 [00:21<00:54,  1.66it/s] 27%|██▋       | 33/122 [00:21<00:53,  1.66it/s] 28%|██▊       | 34/122 [00:22<00:52,  1.67it/s] 29%|██▊       | 35/122 [00:22<00:52,  1.64it/s] 30%|██▉       | 36/122 [00:23<00:52,  1.65it/s] 30%|███       | 37/122 [00:24<00:52,  1.62it/s] 31%|███       | 38/122 [00:24<00:52,  1.59it/s] 32%|███▏      | 39/122 [00:25<00:52,  1.60it/s] 33%|███▎      | 40/122 [00:25<00:51,  1.60it/s] 34%|███▎      | 41/122 [00:26<00:50,  1.61it/s] 34%|███▍      | 42/122 [00:27<00:49,  1.61it/s] 35%|███▌      | 43/122 [00:27<00:48,  1.62it/s] 36%|███▌      | 44/122 [00:28<00:47,  1.63it/s] 37%|███▋      | 45/122 [00:29<00:46,  1.65it/s] 38%|███▊      | 46/122 [00:29<00:46,  1.65it/s] 39%|███▊      | 47/122 [00:30<00:56,  1.33it/s] 39%|███▉      | 48/122 [00:31<00:52,  1.42it/s] 40%|████      | 49/122 [00:31<00:48,  1.50it/s] 41%|████      | 50/122 [00:32<00:46,  1.55it/s] 42%|████▏     | 51/122 [00:33<00:44,  1.59it/s] 43%|████▎     | 52/122 [00:33<00:43,  1.62it/s] 43%|████▎     | 53/122 [00:34<00:41,  1.65it/s] 44%|████▍     | 54/122 [00:34<00:42,  1.62it/s] 45%|████▌     | 55/122 [00:35<00:40,  1.64it/s] 46%|████▌     | 56/122 [00:36<00:39,  1.66it/s] 47%|████▋     | 57/122 [00:36<00:38,  1.67it/s] 48%|████▊     | 58/122 [00:37<00:37,  1.68it/s] 48%|████▊     | 59/122 [00:37<00:37,  1.69it/s] 49%|████▉     | 60/122 [00:38<00:36,  1.69it/s] 50%|█████     | 61/122 [00:39<00:36,  1.69it/s] 51%|█████     | 62/122 [00:39<00:35,  1.69it/s] 52%|█████▏    | 63/122 [00:40<00:35,  1.67it/s] 52%|█████▏    | 64/122 [00:40<00:35,  1.64it/s] 53%|█████▎    | 65/122 [00:41<00:34,  1.66it/s] 54%|█████▍    | 66/122 [00:42<00:33,  1.67it/s] 55%|█████▍    | 67/122 [00:42<00:32,  1.68it/s] 56%|█████▌    | 68/122 [00:43<00:31,  1.69it/s] 57%|█████▋    | 69/122 [00:43<00:31,  1.69it/s] 57%|█████▋    | 70/122 [00:44<00:30,  1.69it/s] 58%|█████▊    | 71/122 [00:45<00:30,  1.66it/s] 59%|█████▉    | 72/122 [00:45<00:29,  1.67it/s] 60%|█████▉    | 73/122 [00:46<00:29,  1.67it/s] 61%|██████    | 74/122 [00:46<00:28,  1.68it/s] 61%|██████▏   | 75/122 [00:47<00:27,  1.69it/s] 62%|██████▏   | 76/122 [00:47<00:27,  1.70it/s] 63%|██████▎   | 77/122 [00:48<00:26,  1.70it/s] 64%|██████▍   | 78/122 [00:49<00:25,  1.70it/s] 65%|██████▍   | 79/122 [00:49<00:25,  1.70it/s] 66%|██████▌   | 80/122 [00:50<00:25,  1.67it/s] 66%|██████▋   | 81/122 [00:50<00:24,  1.68it/s] 67%|██████▋   | 82/122 [00:51<00:23,  1.69it/s] 68%|██████▊   | 83/122 [00:52<00:23,  1.69it/s] 69%|██████▉   | 84/122 [00:52<00:22,  1.70it/s] 70%|██████▉   | 85/122 [00:53<00:21,  1.70it/s] 70%|███████   | 86/122 [00:53<00:21,  1.70it/s] 71%|███████▏  | 87/122 [00:54<00:20,  1.70it/s] 72%|███████▏  | 88/122 [00:55<00:20,  1.68it/s] 73%|███████▎  | 89/122 [00:55<00:19,  1.68it/s] 74%|███████▍  | 90/122 [00:56<00:18,  1.69it/s] 75%|███████▍  | 91/122 [00:56<00:18,  1.69it/s] 75%|███████▌  | 92/122 [00:57<00:17,  1.70it/s] 76%|███████▌  | 93/122 [00:57<00:17,  1.70it/s] 77%|███████▋  | 94/122 [00:58<00:16,  1.70it/s] 78%|███████▊  | 95/122 [00:59<00:15,  1.70it/s] 79%|███████▊  | 96/122 [00:59<00:15,  1.69it/s] 80%|███████▉  | 97/122 [01:00<00:15,  1.66it/s] 80%|████████  | 98/122 [01:00<00:14,  1.67it/s] 81%|████████  | 99/122 [01:01<00:13,  1.68it/s] 82%|████████▏ | 100/122 [01:02<00:13,  1.69it/s] 83%|████████▎ | 101/122 [01:02<00:12,  1.69it/s] 84%|████████▎ | 102/122 [01:03<00:11,  1.69it/s] 84%|████████▍ | 103/122 [01:03<00:11,  1.70it/s] 85%|████████▌ | 104/122 [01:04<00:10,  1.69it/s] 86%|████████▌ | 105/122 [01:05<00:10,  1.67it/s] 87%|████████▋ | 106/122 [01:05<00:09,  1.67it/s] 88%|████████▊ | 107/122 [01:06<00:08,  1.68it/s] 89%|████████▊ | 108/122 [01:06<00:08,  1.69it/s] 89%|████████▉ | 109/122 [01:07<00:07,  1.69it/s] 90%|█████████ | 110/122 [01:08<00:07,  1.70it/s] 91%|█████████ | 111/122 [01:08<00:06,  1.70it/s] 92%|█████████▏| 112/122 [01:09<00:05,  1.70it/s] 93%|█████████▎| 113/122 [01:09<00:05,  1.70it/s] 93%|█████████▎| 114/122 [01:10<00:04,  1.67it/s] 94%|█████████▍| 115/122 [01:11<00:04,  1.43it/s] 95%|█████████▌| 116/122 [01:12<00:04,  1.45it/s] 96%|█████████▌| 117/122 [01:12<00:03,  1.52it/s] 97%|█████████▋| 118/122 [01:13<00:02,  1.58it/s] 98%|█████████▊| 119/122 [01:13<00:01,  1.61it/s] 98%|█████████▊| 120/122 [01:14<00:01,  1.64it/s] 99%|█████████▉| 121/122 [01:14<00:00,  1.66it/s]100%|██████████| 122/122 [01:15<00:00,  1.64it/s]100%|██████████| 122/122 [01:15<00:00,  1.61it/s]
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M
-M

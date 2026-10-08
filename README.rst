@@ -7,10 +7,12 @@ variety of computational models in the protein design space. The models implemen
 MSA transformers, protein language models, and structure-based methods. Mutation predictions require the user to
 provide a protein sequence, MSA, and/or structural inputs depending on the chosen prediction model.
 
-MuteMe is specifically applied for the mutation of methionines within proteins to other amino acids. Mutation of methionines internal to a protein
+MuteMe is thoroughly validated for the mutation of methionines within proteins to other amino acids. Mutation of methionines internal to a protein
 to other amino acids allows scanning ribosomes to bypass the start codon encoded by these methionines. This in turn frees up
 these scanning ribosomes to initiate translation at downstream start codons. Overall, efficient mutation of internal methionines streamlines
 multi-protein expression from single mRNA transcripts in mammalian cells.
+
+Model predictions in MuteMe are currently 
 
 This package is described in the preprint: 
 
@@ -55,13 +57,13 @@ esmfold_env:
     considerations: None
     yaml path: environments/esmfold.yml
 
-ligand_mpnn_env:
+ligandmpnn_env:
     description: Environment needed to run LigandMPNN.
     installation: Refer to the setup guide at https://github.com/dauparas/LigandMPNN
     considerations: None
     yaml path: environments/ligand_mpnn.yml
 
-proteinmpnn_ddg:
+proteinmpnn_ddg_env:
     description: Environment needed to run ProteinMPNN-ddg.
     installation: Refer to the setup guide at https://github.com/PeptoneLtd/proteinmpnn_ddg
     considerations: None

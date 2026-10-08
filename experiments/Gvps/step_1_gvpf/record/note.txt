@@ -1,2 +1,0 @@
-/resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/step_1_gvpf/record/qMSA_step_1_gvpf	 at Fri Apr  4 12:58:39 PM PDT 2025 Submitted batch job 48431262
-/resnick/groups/shapirolab/jkwon/MuteMe/experiments/Gvps/step_1_gvpf/record/dMSA_step_1_gvpf	 at Fri Apr  4 12:58:39 PM PDT 2025 Submitted batch job 48431263

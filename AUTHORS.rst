@@ -5,7 +5,7 @@ Credits
 Development Lead
 ----------------
 
-* shapiro_lab <ishaanjdev@gmail.com>
+* Ishaan Dev <ishaanjdev@gmail.com>
 
 Contributors
 ------------
