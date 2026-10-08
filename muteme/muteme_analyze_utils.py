@@ -25,6 +25,25 @@ from scipy.stats import norm
 import shutil
 
 def model_type_metadata(df):
+    """
+    Label each model with its model family and class. This is a hardcoded
+    implementation and can break if naming conventions are changed.
+
+    Matches substrings of the ``model`` column to assign a ``class`` (for example
+    "structure", "autoregressive", "MLM", "MSA") and a canonical ``model_name``.
+    Models that match no known pattern get ``class="unknown"`` and keep their
+    original name.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Must contain a ``model`` column with one model identifier per row.
+
+    Returns
+    -------
+    pd.DataFrame
+        Copy of ``df`` with ``class`` and ``model_name`` columns added.
+    """
     df= df.copy()
     for index, row in df.iterrows():
         if "mpnn" in row["model"]:
@@ -35,6 +54,8 @@ def model_type_metadata(df):
                 df.at[index, "model_name"] = "protein_mpnn_ddg"
             elif "protein" in row["model"]:
                 df.at[index, "model_name"] = "protein_mpnn"
+            else:
+                df.at[index, "model_name"] = "unknown"
 
         elif "neg_ddg" in row["model"]:
             df.at[index, "class"] = "structure"
@@ -71,23 +92,26 @@ def model_type_metadata(df):
     return df
 
 def plot_spearmanr(corr_mat, model_columns, subtitle="", savepath=None, ):
-    """Compare the spearman rank correlation between different models in model_columns
-    with values in df
+    """
+    Plot a heatmap of pairwise Spearman rank correlations between models.
+
     Parameters
     ----------
-    corr_mat : np.ndarray
-        Correlation matrix containing spearman rank correlations between models as described in model_columns.
+    corr_mat : np.ndarray or pd.DataFrame
+        Square matrix of Spearman correlations between models, ordered as in ``model_columns``.
     model_columns : list of str
-        List of column names corresponding to different models.
+        Model names used as x and y tick labels.
     subtitle : str, optional
-        Subtitle for the plot, by default ""
+        Appended to the plot title, by default "".
     savepath : str, optional
-        Path to save the figure, by default None
+        If given, save the figure to this path and close it, by default None.
+
     Returns
     -------
-    None
-        Displays a heatmap showing the spearman rank correlation between each pair of models.
+    matplotlib.figure.Figure
+        The figure containing the heatmap.
     """
+
     # Create the heatmap
     fig = plt.figure(figsize=(2*len(model_columns), 1*len(model_columns)))
     sns.heatmap(corr_mat, annot=True, fmt=".2f", cmap="inferno",
@@ -99,37 +123,46 @@ def plot_spearmanr(corr_mat, model_columns, subtitle="", savepath=None, ):
     return fig
 
 def calc_dissimilarity_mat(corr_mat):
-    """Calculate dissimilarity matrix from correlation matrix
+    """
+    Convert a correlation matrix to a dissimilarity matrix.
+
     Parameters
     ----------
-    corr_mat : np.ndarray
-        Correlation matrix containing spearman rank correlations between models as described in model_columns.
+    corr_mat : np.ndarray or pd.DataFrame
+        Square matrix of Spearman correlations between models.
+
     Returns
     -------
-    dissimilarity : np.ndarray
-        Dissimilarity matrix calculated as 1-abs(corr_mat)
+    np.ndarray or pd.DataFrame
+        Dissimilarity matrix, computed as ``1 - abs(corr_mat)``.
     """
     corr_mat_diag = corr_mat.copy()
     dissimilarity = 1 - np.abs(corr_mat_diag) 
     return dissimilarity
 
-def plot_heirarchical_clustering(corr_mat, model_columns, subtitle="", savepath=None):
-    """Conduct heirarchical clustering and displays a clustermap of model dissimilarities based
-    on correlation distance 1-spearmanR .
+def plot_hierarchical_clustering(corr_mat, model_columns, subtitle="", savepath=None):
+    """
+    Cluster models by dissimilarity and plot the clustermap.
+
+    Hierarchical clustering uses average linkage on the dissimilarity
+    ``1 - abs(corr_mat)``, computed from Spearman correlations.
+
     Parameters
     ----------
-    corr_mat : np.ndarray
-        Correlation matrix containing spearman rank correlations between models as described in model_columns.
+    corr_mat : np.ndarray or pd.DataFrame
+        Square matrix of Spearman correlations between models, ordered as in ``model_columns``.
     model_columns : list of str
-        List of column names corresponding to different models.
+        Model names used as tick labels. Requires at least two models.
     subtitle : str, optional
-        Subtitle for the plot, by default 
+        Appended to the plot title, by default "".
     savepath : str, optional
-        Path to save the figure, by default None
+        If given, save the figure to this path and close it, by default None.
+
     Returns
     -------
-    g : seaborn.matrix.ClusterGrid
-        The ClusterGrid object containing the clustermap."""
+    seaborn.matrix.ClusterGrid
+        The clustermap object.
+    """
     
     corr_mat_diag = corr_mat.copy()
     dissimilarity = 1 - np.abs(corr_mat_diag) 
@@ -238,6 +271,10 @@ def plot_jaccard_matrix(jaccard_df, title="", savepath=None):
         Title for the plot.
     savepath : str, optional
         If provided, save the plot instead of displaying it.
+
+    Returns
+    -------
+    matplotlib.figure.Figure
     """
     fig, ax = plt.subplots(figsize=(2*len(jaccard_df), len(jaccard_df)))
     sns.heatmap(jaccard_df, annot=True, fmt=".2f", cmap="inferno",
@@ -264,6 +301,10 @@ def plot_mean_jaccard(mean_jaccard_series, title="Mean Jaccard Overlap", savepat
         Plot title.
     savepath : str, optional
         If provided, save the figure instead of showing it.
+
+    Returns
+        -------
+        matplotlib.figure.Figure
     """
     fig, ax = plt.subplots(figsize=(8, 5))
     sns.barplot(x=mean_jaccard_series.index, y=mean_jaccard_series.values, ax=ax,)
@@ -283,25 +324,34 @@ def plot_mean_jaccard(mean_jaccard_series, title="Mean Jaccard Overlap", savepat
 
 def flag_outlier_models(mean_jaccard_series, num_stds=None, threshold=None):
     """
-    Identify models with unusually low mean Jaccard overlap.
-    
+    Flag models with unusually low mean Jaccard overlap compared to the rest of the model corpus.
+
+    A model is flagged if its mean overlap is below ``threshold``, below
+    ``mean - num_stds * std``, or both when both are given.
+
     Parameters
     ----------
     mean_jaccard_series : pd.Series
-        Series of mean Jaccard overlaps, indexed by model name.
+        Mean Jaccard overlap per model, indexed by model name.
     num_stds : float, optional
-        Drop models more than this many std deviations below mean (default = 2.0).
-    
+        Flag models more than this many sample standard deviations below the mean.
+    threshold : float, optional
+        Flag models with mean overlap below this value.
+
     Returns
     -------
     dict
-        {
-          "outliers": pd.Series of outlier models with their mean Jaccard values,
-          "stats": { "mean": ..., "std": ... }
-        }
+        ``"outliers"``: dict mapping flagged model names to their mean overlap,
+        sorted ascending. ``"stats"``: dict with the thresholds and statistics used.
+
+    Raises
+    ------
+    ValueError
+        If neither ``num_stds`` nor ``threshold`` is given.
     """
+
     if threshold is None and num_stds is None:
-        print("Must provide either threshold or num_stds to flag outliers.")
+        raise ValueError("Must provide either threshold or num_stds to flag outliers.")
     
     elif threshold is not None and num_stds is None:
         outliers = mean_jaccard_series[mean_jaccard_series < threshold]
@@ -341,11 +391,28 @@ def flag_outlier_models(mean_jaccard_series, num_stds=None, threshold=None):
 
 def dissimilarity_top_percentile(df, model_columns, percentile=0.25, method="spearman"):
     """
-    Build dissimilarity matrix based on top percentile predictions per position.
-    
-    df must have columns: ["mutant", "position"] + model_columns
+    Compute pairwise model dissimilarity from per-position top-mutant overlap or rank correlation.
 
-    Can include the wildtype as well
+    For each position, the top ``percentile`` of mutants is selected per model. The
+    dissimilarity is ``1 - Jaccard`` on those sets, or ``1 - Spearman`` on all mutants
+    at that position, averaged across positions.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Must have columns ``"mutant"``, ``"position"``, and one column per model in
+        ``model_columns``. Wild-type rows are ranked like any other mutant.
+    model_columns : list of str
+        Model columns to compare.
+    percentile : float, optional
+        Fraction of mutants per position kept for the Jaccard method, by default 0.25.
+    method : {"spearman", "jaccard"}, optional
+        Dissimilarity measure, by default "spearman".
+
+    Returns
+    -------
+    pd.DataFrame
+        Square dissimilarity matrix indexed by ``model_columns``.
     """
     # get number of mutants to keep per position
     grouped = df.groupby("position")
@@ -374,22 +441,28 @@ def dissimilarity_top_percentile(df, model_columns, percentile=0.25, method="spe
 
 def cluster_representatives(dissim_df, n_clusters=2, method="distance"):
     """
-    Use hierarchical clustering to pick representative models and output
-    cluster assignments with distances.
-    
+    Cluster models hierarchically and pick a medoid representative per cluster.
+
+    Uses average linkage on ``dissim_df``. With ``method="distance"`` the tree is
+    cut at the height between the merges that produce ``n_clusters`` and
+    ``n_clusters - 1`` clusters, so the count can differ if merge heights tie.
+
     Parameters
     ----------
     dissim_df : pd.DataFrame
         Square dissimilarity matrix (models x models).
-    n_clusters : int
-        Number of clusters to form.
-    
+    n_clusters : int, optional
+        Number of clusters to form, by default 2.
+    method : {"distance", "maxclust"}, optional
+        How to cut the tree, by default "distance".
+
     Returns
     -------
     representatives : list
-        Chosen representative per cluster (medoid).
+        Medoid model per cluster.
     cluster_df : pd.DataFrame
-        DataFrame with columns ["Model", "Cluster", "Mean_Distance_in_Cluster"].
+        Columns ``"item"``, ``"cluster"``, and ``"mean_distance_in_cluster"``, one row
+        per model. The mean includes the zero self-distance.
     """
 
     if len(dissim_df) <= n_clusters:
@@ -437,26 +510,37 @@ def cluster_representatives(dissim_df, n_clusters=2, method="distance"):
     cluster_df = pd.DataFrame(cluster_rows, columns=["item", "cluster", "mean_distance_in_cluster"])
     return representatives, cluster_df
 
-from scipy.stats import norm
 def compute_bounds(values, alpha=0.05, c=1.0):
     """
-    Compute upper/lower bounds for a set of model predictions using CI and Bandit UCB, LCB.
-    "ci" = confidence interval (mean ± z*SE).
-    "bandit" = exploration bonus (mean ± c*std).
-    
+    Compute mean and upper/lower bounds across model predictions for one mutation.
+
+    Two kinds of bounds are returned. The ``ci`` bounds are a confidence interval
+    for the mean, ``mean ± z * std / sqrt(n)``, with ``z`` set by ``alpha``. The
+    ``bandit`` bounds are an exploration band, ``mean ± c * std``, which reflects
+    the spread of the predictions rather than the uncertainty in their mean.
+
     Parameters
     ----------
-    values : array-like
-        Predictions from different models (for the same mutation).
-    alpha : float
-        Significance level for CI (default 0.05 → 95% CI).
-    c : float
-        Scaling factor for std in bandit .
-    
+    values : array-like of float
+        Predictions from different models for the same mutation. Must contain at
+        least two values; NaN values are not allowed.
+    alpha : float, optional
+        Significance level for the confidence interval. The default 0.05 gives a
+        95% interval.
+    c : float, optional
+        Multiplier on the standard deviation for the bandit bounds, by default 1.0.
+
     Returns
     -------
     dict
-        { "mean": mean, "UCB": upper bound, "LCB": lower bound }
+        ``"mean"``: mean of ``values``.
+        ``"ucb_ci"``, ``"lcb_ci"``: upper and lower confidence-interval bounds.
+        ``"ucb_bandit"``, ``"lcb_bandit"``: upper and lower bandit bounds.
+
+    Raises
+    ------
+    ValueError
+        If ``values`` has fewer than two entries.
     """
     values = np.asarray(values, dtype=float)
     mean = np.mean(values)
@@ -480,7 +564,7 @@ def compute_bounds(values, alpha=0.05, c=1.0):
     }
 
 
-
+# prep the aadindex data for use in plotting.
 dict_list = []
 for cat in aaindex1.categories:
     dict_list.append(aaindex1[cat].values)
@@ -519,23 +603,28 @@ for aa in aa_size_dict:
 aa_polar_dict.pop('-')
 
 def top_n_model_pos(df, n, remove_wt=False):
-    """ For each position, get the top n mutants from each model, then count how many times each mutant appears in the top n across models.
-    Return a dictionary with position as key and a dictionary of mutant counts as value.
+    """
+    Count how often each mutant ranks in the top ``n`` of any model, per position.
 
-   
+    For each position, takes the top ``n`` mutants by score from each model and
+    counts, for every mutant, how many models include it.
 
-    Parameters:
+    Parameters
     ----------
     df : pd.DataFrame
-        DataFrame with columns: 'mutant', 'position', 'model', 'score'
+        Must have columns ``"mutant"``, ``"position"``, ``"model"``, and ``"score"``.
     n : int
-        Number of top mutants to consider from each model.
-    remove_wt : bool
-        If True, remove wildtype mutants from consideration.
-    Returns:
+        Number of top mutants to take from each model.
+    remove_wt : bool, optional
+        If True, exclude wild-type mutants from the counts, by default False.
+
+    Returns
     -------
     mutant_count_by_pos : dict
-        Dictionary with position as key and a dictionary of mutant counts as value."""
+        Maps each position to a dict of mutant -> model count, sorted by count descending.
+    wt_residues : dict
+        Maps each position to its wild-type mutant string, for example ``"A14A"``.
+    """
     mutant_count_by_pos = {}
     models_list = df["model"].unique().tolist()
     wt_residues = {}
@@ -571,25 +660,58 @@ def top_n_model_pos(df, n, remove_wt=False):
 
     return  mutant_count_by_pos, wt_residues
 
-def pca_plot(mat, aa_list, count_list, property_dict, polarity_dict, title, plot=False, savepath=None):
-    
+def pca_plot(mat, aa_list, count_list, property_dict_1, property_dict_2, title, plot=False, savepath=None):
+    """
+    Project amino acid property profiles to 2D with PCA and optionally plot them.
+
+    Each point is one amino acid. Marker size comes from ``property_dict_1`` and
+    marker color from ``property_dict_2``. The PCA is fit only on the amino acids
+    passed in, so the axes differ between calls and should not be compared across
+    positions.
+
+    Parameters
+    ----------
+    mat : np.ndarray
+        Standardized property profiles, one row per amino acid in ``aa_list``.
+        Requires at least two rows.
+    aa_list : list of str
+        One-letter amino acid codes, in the same order as the rows of ``mat``.
+    count_list : list of int
+        Count to annotate each amino acid with, such as how many models ranked it.
+    property_dict_1 : dict
+        Maps amino acid code to the value used for marker size.
+    property_dict_2 : dict
+        Maps amino acid code to the value used for marker color.
+    title : str
+        Plot title.
+    plot : bool, optional
+        If True, draw the plot, by default False.
+    savepath : str, optional
+        If given, save the plot to this path, by default None.
+
+    Returns
+    -------
+    pd.DataFrame
+        One row per amino acid with columns ``PC1``, ``PC2``, ``Amino Acid``,
+        ``Frequency``, ``Property 1``, and ``Property 2``.
+    """
     pca = PCA(n_components=2)  # Reduce to 2 principal components
     principal_components = pca.fit_transform(mat)
-    property_list = [property_dict[aa] for aa in aa_list]
-    polarity_list = [polarity_dict[aa] for aa in aa_list]
+    property_1_list = [property_dict_1[aa] for aa in aa_list]
+    property_2_list = [property_dict_2[aa] for aa in aa_list]
     df_pca = pd.DataFrame(data=principal_components, columns=['PC1', 'PC2'])
     df_pca['Amino Acid'] = aa_list
     df_pca['Frequency'] = count_list 
-    df_pca["Property"] = property_list
-    df_pca["Polarity"] = polarity_list
+    df_pca["Property 1"] = property_1_list
+    df_pca["Property 2"] = property_2_list
 
     if plot:
         # Plot PCA results
         plt.figure(figsize=(12, 10))
-        scatter = plt.scatter(df_pca['PC1'], df_pca['PC2'], c=df_pca['Polarity'], cmap='viridis', vmin=2, vmax=11, edgecolors="k", s=df_pca["Property"])
+        scatter = plt.scatter(df_pca['PC1'], df_pca['PC2'], c=df_pca['Property 2'], cmap='viridis', vmin=2, vmax=11, edgecolors="k", s=df_pca["Property 1"])
         plt.title(title)
         cbar = plt.colorbar(scatter)
-        cbar.set_label('Polarity of Amino Acid')
+        cbar.set_label('Property 2 of Amino Acid')
         # Annotate amino acids on the plot
         for i, (aa,ct) in enumerate(zip(aa_list, count_list)):
             txt = f"{aa}, {ct}"
@@ -603,18 +725,34 @@ def pca_plot(mat, aa_list, count_list, property_dict, polarity_dict, title, plot
 
 
 def run_pca_on_mutants(mutant_count_by_pos, add_aa=None, plot=False, savedir=None):
-    """ Run PCA on the amino acid properties of mutants at each position.
+    """
+    Run PCA on the amino acid profiles of the mutants at each position.
+
+    For each position, the amino acids in ``mutant_count_by_pos`` are projected to
+    2D with ``pca_plot``. The PCA is fit separately for each position.
+
     Parameters
     ----------
     mutant_count_by_pos : dict
-        Dictionary with position as key and a dictionary of mutant counts as value.
+        Maps each position to a dict of mutant string -> count, as returned by
+        ``top_n_model_pos``. The amino acid is the last character of each mutant.
     add_aa : dict, optional
-        dict of positions with values as additional amino acid to consider add each position. Usually will be wild type.
-    
+        Maps each position to a one-letter amino acid code (for example, the wild
+        type) that is added to the plot with a count of 0 if it isn't already
+        present. Every position in ``mutant_count_by_pos`` must have an entry.
+        By default None.
+    plot : bool, optional
+        If True, draw the plots. By default False.
+    savedir : str, optional
+        If given, save one ``pca_position_<pos>.png`` per position in this
+        directory. Saving only happens when ``plot`` is True. By default None.
+
     Returns
     -------
-    pca_df_list : list
-        List of tuples with position and corresponding PCA DataFrame."""
+    list of tuple
+        ``(position, df_pca)`` for each position, where ``df_pca`` is the DataFrame
+        returned by ``pca_plot``.
+    """
     pca_df_list = []
     for pos in mutant_count_by_pos:
         mutants = [key for key in mutant_count_by_pos[pos]]

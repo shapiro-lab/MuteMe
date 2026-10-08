@@ -16,7 +16,8 @@ from Bio.SeqRecord import SeqRecord
 from Bio.SeqIO import parse, write
 import torch
 
-from vars.global_vars import AMINO_ACIDS
+AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
+
 
 def replace_at_position(original_seq, position, replacement_seq):
     """replace amino acid at a specific position in the sequence with a replacement sequence."""

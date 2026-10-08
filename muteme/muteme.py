@@ -1,226 +1,115 @@
-"""Main module."""
-import os
-import subprocess
-import pickle
+"""MuteMe pipeline orchestration: sequence recoding, variant/DMS-input
+generation, per-model scoring job submission, and output parsing."""
+
 import itertools
-from Bio.Seq import Seq
+import os
+import pickle
+import subprocess
+import textwrap
+import warnings
+
+import numpy as np
 import pandas as pd
 from Bio import SeqIO
-from Bio.SeqRecord import SeqRecord
+from Bio.Seq import Seq
 from Bio.SeqIO.FastaIO import FastaWriter
-from parse_ligand_mpnn import process_ligandmpnn, read_score_pt, ligandmpnn_dict, restype_str_to_int
-from parse_protein_mpnn_ddg import process_protein_mpnn_ddg
-from parse_progen import process_progen, marginal_calculation
-import warnings
-from vars.global_vars import AMINO_ACIDS
-import torch
+from Bio.SeqRecord import SeqRecord
 
-import pandas as pd
-import numpy as np
-
-import gemmi
-import textwrap
-
-from collections import Counter
-
-from Bio import AlignIO, SeqIO
-
-from muteme_analyze import muteme_analyze 
+from muteme_analyze import muteme_analyze
+from muteme_utils import (
+    convert_cif_to_pdb,
+    create_msa_log_prob_df,
+    get_mutation_string,
+    log_softmax_group,
+    slurm_franz_relax,
+    write_script,
+)
+from ligandmpnn.parse_ligand_mpnn import process_ligandmpnn
+from progen2.parse_progen import process_progen
+from proteinmpnn_ddg.parse_protein_mpnn_ddg import process_protein_mpnn_ddg
+from config import (
+    ROSETTA_BIN_PATH,
+    LIGAND_MPNN_ENV,
+    LIGAND_MPNN_BIN,
+    PROGEN_DIR_PATH,
+    PROGEN_ENV,
+    EMC_ENV,
+    ESMFOLD_ENV,
+    TRANCEPTION_DIR,
+    TRANCEPTION_ENV,
+    GLM2_ENV,
+    MUTEME_ENV,
+    PROTEIN_MPNN_DDG_ENV
+)
+AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
 
 
 BASE_DIR = os.path.dirname(__file__)
 
 ESMC_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esmc', 'esmc.py')
-
-ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, "esm1b", 'predict_full_mask_gpu.py')
-
-ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, "esm1b", 'predict_single_mutant_gpu.py')
-
+ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esm-msa-1b', 'predict_full_mask_cpu.py')
+ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esm-msa-1b', 'predict_single_mutant_cpu.py')
 TRANCEPTION_FORMAT_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'tranception_format_msa.py')
-
 GLM2_EMBEDDINGS_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'glm2', 'glm2_embeddings.py')
-
 ROSETTA_RELAX_XML_PATH = os.path.join(BASE_DIR, 'vars', 'rosetta_relax_Frenz2020.xml')
-
-PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, 'parse_cart_ddg.py')
-
-PARSE_LIGAND_MPNN_PATH = os.path.join(BASE_DIR, 'parse_ligand_mpnn.py')
+PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, "rosetta_cartesian_ddg", 'parse_cart_ddg.py')
 
 # A list of canonical start codons.
 START_CODON = ['ATG']
 
-# Load codon dictionary
+# Load codon dictionary and codon list (ship with the package under vars/).
 CODON_DICT_PATH = os.path.join(BASE_DIR, 'vars', 'codon_dict.pkl')
-
+if not os.path.exists(CODON_DICT_PATH):
+    raise FileNotFoundError(f"Codon dict (.pkl) file not found: {CODON_DICT_PATH}")
 with open(CODON_DICT_PATH, 'rb') as file:
     CODON_DICT = pickle.load(file)
 
-# Load codon list
 CODON_LIST_PATH = os.path.join(BASE_DIR, 'vars', 'codon_list.pkl')
 if not os.path.exists(CODON_LIST_PATH):
     raise FileNotFoundError(f"Codon list (.pkl) file not found: {CODON_LIST_PATH}")
-
 with open(CODON_LIST_PATH, 'rb') as file:
     CODON_LIST = pickle.load(file)
 
 if CODON_LIST == {}:
     raise ValueError("codon_list is empty")
 
-# Helper Functions
-def write_script(script_path, script_content):
-    with open(script_path, "w", newline="\n") as script_file:
-        script_file.write(script_content.strip() + "\n")
-    os.chmod(script_path, 0o755)  # Make it executable
-
-def log_softmax_group(x):
-    tensor = torch.tensor(x.values, dtype=torch.float32)
-    return torch.nn.functional.log_softmax(tensor, dim=0).numpy()
-
-
-# Structure Preparation
-def convert_cif_to_pdb(input_cif_path, output_pdb_path):
-    """
-    Converts an mmCIF file to PDB format using Gemmi.
-
-    Args:
-        input_cif_path (str): Path to the input mmCIF file.
-        output_pdb_path (str): Path to save the output PDB file.
-    """
-    try:
-        # Read the mmCIF file
-        doc = gemmi.cif.read_file(input_cif_path)
-        block = doc.sole_block()
-
-        # Convert CIF to Gemmi structure
-        structure = gemmi.make_structure_from_block(block)
-
-        # Write the structure to a PDB file
-        structure.write_pdb(output_pdb_path)
-        print(f"Converted {input_cif_path} to {output_pdb_path}")
-    except Exception as e:
-        print(f"Error during conversion: {e}")
-
-def slurm_franz_relax(job_name_str, relax_out_dir, rosetta_bin, input_PDB_path, relax_xml_path=ROSETTA_RELAX_XML_PATH, num_cyc=200):
-    """Takes in a batch of"""
-
-    job_name=f"franz_relax_{job_name_str}"
-
-    slurm_script = textwrap.dedent(f"""\
-        #!/bin/bash
-        #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
-        #SBATCH --nodes=1
-        #SBATCH --ntasks=1
-        #SBATCH --cpus-per-task=16
-        #SBATCH --mem=64G
-
-        #SBATCH --output={relax_out_dir}/{job_name}_%j.out
-        #SBATCH --error={relax_out_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
-
-
-        source activate rosetta_cml  # Load any required modules
-
-        cd {relax_out_dir}
-
-        # Run the Rosetta command
-        {rosetta_bin}/rosetta_scripts.default.linuxgccrelease \\
-                    -s {input_PDB_path} \\
-                    -parser:protocol {relax_xml_path} \\
-                    -default_max_cycles {num_cyc} \\
-                    -missing_density_to_jump \\
-                    -ignore_zero_occupancy false \\
-                    -fa_max_dis 9 \\
-                    > {relax_out_dir}/{job_name_str}_franz_relax_log.log
-    """)
-    # Write the script to a file
-    slurm_script_path = os.path.join(relax_out_dir, f"{job_name}.sh")
-    with open(slurm_script_path, "w") as script_file:
-        script_file.write(slurm_script)
-
-    # Submit the SLURM job
-    subprocess.run(["sbatch", slurm_script_path])
-
-    return slurm_script_path
-
-
-def create_msa_log_prob_df(alignment_path, character_set=AMINO_ACIDS):
-
-    """Create a log probability DataFrame from a multiple sequence alignment (MSA). 
-    The MSA is expected to be in a format readable by Biopython's AlignIO.
-    Parameters:
-    -----------
-    alignment_path : str
-        Path to the MSA file.
-    character_set : list
-        List of characters (e.g., amino acids) to consider in the MSA.
-    Returns:
-    --------
-    pd.DataFrame
-        DataFrame with characters as rows and columns representing positions in the MSA.
-    """
-    alignment = AlignIO.read(alignment_path, "fasta")  # adjust format as needed
-
-    # Get all unique non-gap characters
-    all_seqs = [list(str(record.seq)) for record in alignment]
-
-    msa_array = np.array(all_seqs)
-
-    column_counts = [Counter(msa_array[:, i]) for i in range(msa_array.shape[1])]
-
-    counts_array= np.array((len(character_set), msa_array.shape[1]))
-
-    counts_list = []
-    for i, col_count in enumerate(column_counts):
-        df_count_dict = {}
-        for aa in character_set:
-            try:
-                df_count_dict[aa] = dict(col_count)[aa]
-            except KeyError:
-                df_count_dict[aa] = 0
-            
-        counts_list.append(df_count_dict)
-    counts_df = pd.DataFrame(counts_list).T
-    normalized_df = counts_df.div(counts_df.sum(), axis=1).replace(0, 1e-10)
-    log_normalized_df = np.log(normalized_df)
-
-    return log_normalized_df
-
-def get_mutation_string(wt_seq, mut_seq):
-    if len(wt_seq) != len(mut_seq):
-        raise ValueError("Sequences must be the same length for substitution-based mutations.")
-    
-    mutations = []
-    for i, (wt_aa, mut_aa) in enumerate(zip(wt_seq, mut_seq)):
-        if wt_aa != mut_aa:
-            mutations.append(f"{wt_aa}{i+1}{mut_aa}")  # +1 for 1-based indexing
-
-    return ",".join(mutations) if mutations else "WT"
-
 
 class MuteMe():
-    """Class object for handling mutational analysis of amino acid sequences.
+    """Design a substitution library for one protein.
 
-    This class provides methods for initializing a sequence, identifying indices of methionines.
+    Takes a wild-type coding (nucleotide) sequence and drives a single-mutant mutation pipeline with functions that:
+    i) identify internal translation-initiation sites both in-frame and out-of-frame, ii) for in-frame sites,
+    prepares deep mutation scans for target residues, iii) submits per-model scoring jobs
+
+    Parameters
+    ----------
+    user_seq_id : str
+        Identifier for the sequence. Whitespace is replaced with
+        underscores and used as the basename of the amino-acid FASTA
+        written on construction.
+    user_seq : str
+        Wild-type coding **nucleotide** sequence (in frame, start to stop).
+    wrap_val : int, optional
+        Line-wrap width for the FASTA written on construction. ``0``
+        (default) writes the sequence unwrapped.
+
+    Attributes
+    ----------
+    user_seq_id : str
+        Sanitized sequence identifier.
+    seq_nt : str
+        Coding sequence after internal start-codon recoding removes out-of-frame start codons
+        (`remove_out_of_frame_start`).
+    seq : str
+        Translated wild-type amino-acid sequence (trailing ``*`` stripped).
+    aa_seq_path : str
+        Path of the amino-acid FASTA file written on construction.
+
+
     """
 
     def __init__(self, user_seq_id, user_seq, wrap_val=0):
-            """
-            Initializes the MuteMe object.
-
-            Parameters
-            ----------
-            user_seq : str
-                Nucleotide sequence for wild type variant
-
-            Raises
-            ------
-            ValueError
-                1. If input sequence is blank.
-                2. If input sequence contains "u" or "U"
-
-            """
+            
             self.user_seq_id = user_seq_id.replace(" ", "_").replace("\n", "_").replace("\t", "_")
             self.seq_nt, _ = self.remove_out_of_frame_start(user_seq.upper())
             aa_seq = Seq(user_seq).translate().upper()
@@ -233,7 +122,7 @@ class MuteMe():
 
             # build SeqRecord
             record = SeqRecord(
-                Seq(str(self.seq)),    # ensure Seq object
+                Seq(str(self.seq)),
                 id=self.user_seq_id,
                 description=""
             )
@@ -250,17 +139,17 @@ class MuteMe():
             
 
     def identify_met_fragments(self):
-        """Function identifies methionine positions in an amino acid sequence.
-        
-        Parameters
-        ----------
-        seq : str
-            Amino acid sequence of your protein of interest. Uppcase required
+        """Identify methionine positions in the amino acid sequence.
+
+        Equivalent to ``identify_aa_fragments('M')``; kept for existing
+        callers.
 
         Returns
         -------
         list
-            List of 0-indexed positions of methiones. N-terminal methionine position is included in list.
+            0-indexed positions of methionine residues in `self.seq`,
+            including the N-terminal methionine.
+
         """
 
         # Find positions of Methionine ('M')
@@ -269,7 +158,6 @@ class MuteMe():
         return met_pos
 
     def identify_aa_fragments(self, aa_char):
-        # change name to identify_aa_positions
         """
         Identifies positions of a specified amino acid in a sequence.
 
@@ -282,7 +170,13 @@ class MuteMe():
         -------
         list
             List of 0-indexed positions of the specified amino acid.
+
+        Raises
+        ------
+        ValueError
+            If `aa_char` is not a single alphabetic character.
         """
+        aa_char = aa_char.upper()
         if len(aa_char) != 1 or not aa_char.isalpha():
             raise ValueError("Input must be a single valid amino acid character.")
 
@@ -291,31 +185,41 @@ class MuteMe():
         return aa_pos
     
     def calculate_codons_frequency(self, combo):
+        """Multiply the usage frequencies of a combination of codons.
+
+        Parameters
+        ----------
+        combo : iterable of tuple
+            Codon entries, each a `(codon, frequency)` pair (as produced by
+            `CODON_DICT[aa].items()`).
+
+        Returns
+        -------
+        float
+            Product of the frequencies across `combo`.
+        """
         freq = 1 
         for codon in combo:
             freq = freq * float(codon[1])
         return freq
     
-       # the following functions are used to modify an input nucleotide sequence to ensure that there are no out-of-frame AUG codons
     def remove_out_of_frame_start(self, sequence_input):
-        """
-        Return the modfied sequence with lower efficiency (if any) of the nucleotide sequence.
-        Loop through modify_TIS_in_frame() and modify_TIS_out_of_frame() to ensure there's no 
-        out-of-frame internal AUG and that the expressional level is the lowest possible
+        """Recode the sequence to remove out-of-frame internal start codons.
+
+        Repeatedly applies `modify_TIS_out_of_frame` so that any internal,
+        out-of-frame AUG is replaced with a synonymous codon,
+        minimizing out-of-frame translation initiation.
 
         Parameters
         ----------
-        None
+        sequence_input : str
+            Nucleotide sequence to recode.
 
         Returns
         -------
-        replace_sequence : str
-            String of modified sequences of the input sequence.
-
-        Raises
-        ------
-        None
-
+        tuple of (str, list)
+            The recoded sequence, and the list of errors (`self.error_list`)
+            accumulated while recoding.
         """
     
         replace_sequence = sequence_input
@@ -324,7 +228,6 @@ class MuteMe():
         self.error_code = 0
         # Loop modify_TIS_out_of_frame() atleast 10 time
         while self.round <= 10:
-            # Find modified sequence which is returned by modify_TIS_in_frame()
             replace_sequence = self.modify_TIS_out_of_frame(replace_sequence)
 
             self.round += 1
@@ -333,18 +236,19 @@ class MuteMe():
         return replace_sequence, self.error_list
 
     def modify_TIS_out_of_frame(self, sequence):
-        '''
-        Takes in sequence (str) and return modified sequence
-        with lower TIS efficiency (str)
+        """ Recode one out-of-frame internal AUG to a synonymous codon,
+        removing the internal start-site.
 
         Parameters
         ----------
-            sequence : str
+        sequence : str
+            Nucleotide sequence to modify.
 
         Returns
         -------
-            modified_sequence (str)
-        '''
+        str
+            Modified sequence.
+        """
         
         new_seq = list(sequence)
         index = self.find_out_of_frame_list(sequence) # Get the indices of out-of-frame AUG(s)
@@ -403,19 +307,6 @@ class MuteMe():
                     first_new_codon, first_new_val = self.get_alternative_codon(first_aa)
                     second_new_codon, second_new_val = self.get_alternative_codon(second_aa)
 
-                    '''
-                    # Find the difference between each pair of codons (old and new)
-
-                    Why finding the difference instead of using the codon with highest fraction value?
-                    - Because we want to keep the structure and the chemical property of the amino acids chain as close
-                    to the original sequence as much as we can. 
-
-                    Theory: Codon Usage Bias (also known as Codon Usage Optimization)
-                    => the rare(r) the codon (the lower the fraction value), the longer it takes to bind with 
-                    anti-codon during translation (which effect the way it folds -> chemical property), that's why we want to keep the
-                    fraction value of the codon as close to the original codon as much as possible to not impact the behavior of the polypeptide
-                    '''
-
                     first_codon_diff = abs(first_new_val - first_old_val)
                     second_codon_diff = abs(second_new_val - second_old_val)
 
@@ -440,25 +331,22 @@ class MuteMe():
                 if self.error_code == -1:
                     self.raiseWarning(f"Part of the sequence {first_aa}{second_aa} cannot be modified consider mutate/remove the sequence ({start},{start+6})")
 
-            index = self.find_out_of_frame_list(sequence)
-
         return ''.join(new_seq)      
 
     def find_out_of_frame_list(self, sequence):
-        """
-        Takes in a sequence (str) and returns a list of indices where the out-of-frame AUG codon is found.
+        """Find positions of out-of-frame start codons in a sequence.
 
         Parameters
         ----------
         sequence : str
-            The input sequence to search for AUG codons.
+            Nucleotide sequence to search.
 
         Returns
         -------
-        pos : list
-            A list of integers representing the indices of out-of-frame AUG codons in the sequence.
-
+        list
+            0-indexed positions of out-of-frame `START_CODON` matches.
         """
+
         pos = []
         index = -1
 
@@ -477,18 +365,21 @@ class MuteMe():
 
 
     def return_key(self, codon):
-        '''
-        Takes in codon sequence and return the key (str) - amino acid
+        """
+        Look up which amino acid a codon encodes.
 
         Parameters
         ----------
-            codon : str
+        codon : str
+            Codon to look up.
 
         Returns
         -------
-            key (str)
-
-        '''
+        str
+            The one-letter amino acid key from `CODON_LIST`, or `""` if
+            `codon` is not found.
+        """
+        
         key = ""
 
         for char, value in CODON_LIST.items():
@@ -499,24 +390,28 @@ class MuteMe():
         return key
     
     def get_alternative_codon(self, original_codon):
-        '''
-        Takes in original_codon (ex: 'GCC', 'GAG', 'TCA') then return:
-            1. the codon which produce the key amino acid with highest fraction (other than the original codon itself)
-            2. The fraction of that codon
+        """Pick the next-best alternative codon for the same amino acid.
 
-        Sample code: get_aa_key('GCC')
-        Output: 'GCT', 0.2301414614526459 
+        Returns the codon (other than `original_codon` itself) with the
+        highest usage fraction for that amino acid, skipping any
+        candidate that would itself risk creating an out-of-frame AUG
+        (ends in "A" or starts with "TG", matching `original_codon`).
+
+        Examples
+        --------
+        >>> get_alternative_codon('GCC')
+        ('GCT', 0.2301414614526459)
 
         Parameters
         ----------
-            original_codon : str
+        original_codon : str
+            Codon to find an alternative for, e.g. "GCC", "GAG", "TCA".
 
         Returns
         -------
-            codon (str)
-            value (int)
-
-        '''
+        tuple of (str, float)
+            The alternative codon, and its usage fraction.
+        """
         # Find the corresponding amino acid (ex: 'A', 'R', 'N')
         ori_codon = self.return_key(original_codon)
 
@@ -549,39 +444,56 @@ class MuteMe():
         return codons[index], value
         
     def raiseWarning(self, error):
-        '''
-        Raise error and append errors in error_list using 
-        
-        Format "error" (i - start index, j -  last index) so user can parse the list and get the index if needed
-        Ex: AUG at [2] cannot be modified. Consider mutate/remove the sequence. (0, 1)
+        """
+        Emit a warning and record it, but only on the final recode attempt.
+
+        Formats "error" as (start index, end index) so the caller can parse
+        `self.error_list` and locate the problem region if needed, e.g.
+        "AUG at [2] cannot be modified. Consider mutate/remove the sequence. (0, 1)".
 
         Parameters
         ----------
-            error : f string
+        error : str
+            Error message to record.
 
         Returns
         -------
-            warning
+        None
 
-        '''
+        Notes
+        -----
+        Despite the name, this does not raise an exception. It only takes
+        effect when `self.round == 10` (the last iteration of the retry
+        loop in `remove_out_of_frame_start`) — on earlier rounds the
+        message is silently dropped. When it does fire, it appends
+        `error` to `self.error_list` (if not already present) and calls
+        `warnings.warn(error)`.
+        """
         error_message = error
         if self.round == 10 and error_message not in self.error_list:
             self.error_list.append(error_message) # Append error message to error_list
             warnings.warn(error_message)
     
     def generate_variant(self, mutation_list):
-        """Function takes in a list containing mutation strings in a comma separated format. Function will 
-        take this list and generate a single mutated sequence at the nucleotide level.
-        
-        Parameters:
-        -----------
-        mutation_list : list
-            List of mutation strings in the format "M14A,R25G,..."
+        """Build a recoded nucleotide sequence for a set of mutations.
 
-        
-        Returns:
-        str
-            Mutated nucleotide sequence.
+        For each mutation, selects a synonymous codon combination for the
+        surrounding window that avoids introducing new out-of-frame ATGs
+        or BsaI/BsmBI restriction sites, preferring the smallest change
+        from the original codons where possible.
+
+        Parameters
+        ----------
+        mutation_list : list of str
+            Mutation strings, each formatted as `"{wt_aa}{1-based pos}{mut_aa}"`,
+            e.g. `["M14A", "R25G"]`.
+
+        Returns
+        -------
+        tuple of (str, list)
+            The recoded nucleotide sequence with all mutations applied,
+            and the list of mutations (from `mutation_list`) for which no
+            viable recoding was found.
         """
         mut_seq_nt = self.seq_nt
         failed = []
@@ -589,6 +501,12 @@ class MuteMe():
             wt_aa = mut[0]
             pos = int(mut[1:-1]) - 1  # Convert to 0-indexed
             mut_aa = mut[-1]
+
+            if pos == 0:
+                print(f"Skipping {mut}: cannot mutate the N-terminal initiator "
+                      f"methionine (position 1) — it is the start codon.")
+                failed.append(mut)
+                continue
 
         
             pos_rec_start = max(pos*3 -9, 0) # need test case for this, WHAT IF METHIONINE IS SECOND AMINO ACID OR THIRD
@@ -631,7 +549,7 @@ class MuteMe():
                 # a violation cannot be the start codon and in frame atgs are not considered violations 
                 atg_violation = any(((atg_pos > 2) and ((atg_pos - pos*3) % 3 != 0)) for atg_pos in atg_positions)
                 
-                # restriction site filtering
+                # restriction site filtering for BsaI and BsmBI
                 has_site = any(site in window for site in ['GGTCTC', 'GAGACC', 'CGTCTC', 'GAGACG'])
 
                 if atg_violation or has_site:
@@ -691,20 +609,27 @@ class MuteMe():
 
     
     def make_dms_input(self, mut_pos, save_path=None):
-        """Function  will create a csv for running predictions of single mutants using predict.py from the ESM package
+        """Build a deep-mutational-scan input: every amino acid at each position.
+
+        For each position in `mut_pos`, generates all 20 substitution
+        variants (one row per amino acid in `AMINO_ACIDS`).
 
         Parameters
-        -----------
-        mut_pos : list
-            List of positions to mutate. Assumes 0-indexed input list
-
-        save_path : string
-            Path to where dataframe will be saved.
+        ----------
+        mut_pos : list of int
+            0-indexed positions to mutate.
+        save_path : str, optional
+            If given, the resulting dataframe is also written here as CSV
+            and stored as `self.dms_input_path`.
 
         Returns
         -------
-        pd.Dataframe 
-            Dataframe object with mutants."""
+        pandas.DataFrame
+            One row per (position, amino acid) combination, with columns
+            `mutant` (e.g. "M14A"), `position_1_idx`, and
+            `mutated_sequence`. Also stored as `self.dms_input`;
+            `self.mut_pos` is set to `mut_pos`.
+        """
         
         mutations_list = []
         index_list = []
@@ -734,6 +659,36 @@ class MuteMe():
         return dms_df
     
     def generate_deepmsa_sh(self, job_name, email, slurm_account, base_dir, input_dir, output_dir, conda_env_name):
+        """Write the FASTA input and 3-step sbatch scripts for a DeepMSA2 run.
+
+        Writes the amino-acid sequence to `input_dir` as FASTA, then
+        writes (but does not submit) three sbatch scripts implementing
+        DeepMSA2's step 1/2/3 pipeline.
+
+        Parameters
+        ----------
+        job_name : str
+            Base name used for the job and its output files.
+        email : str
+            Address for Slurm job-status notifications.
+        slurm_account : str
+            Slurm account to charge the jobs to.
+        base_dir : str
+            Directory containing the DeepMSA2 install (`anaconda3/`,
+            `DeepMSA2_noIMG.py`, `MSA_selection.py`).
+        input_dir : str
+            Directory to write the FASTA input into.
+        output_dir : str
+            Directory for the generated sbatch scripts and Slurm logs.
+        conda_env_name : str
+            Conda environment to activate for the DeepMSA2 run.
+
+        Returns
+        -------
+        tuple of (str, str, str)
+            Paths to the step 1, step 2, and step 3 sbatch scripts.
+        """
+
         record = SeqRecord(self.seq, id=self.user_seq_id, description="DeepMSA2 input fasta")
 
         fasta_input_path =os.path.join(input_dir, f"{self.user_seq_id}.fasta")
@@ -757,11 +712,6 @@ class MuteMe():
         #SBATCH --gres=gpu:p100:1
         #SBATCH --partition=gpu
         #SBATCH -J {step_1_job_name}
-        #SBATCH --mail-user={email}
-        #SBATCH --account={slurm_account}
-        #SBATCH --mail-type=BEGIN
-        #SBATCH --mail-type=END
-        #SBATCH --mail-type=FAIL
         #SBATCH --output={output_dir}/{step_1_job_name}.out
         #SBATCH --error={output_dir}/{step_1_job_name}.err
 
@@ -829,12 +779,23 @@ class MuteMe():
 
     def write_ddg_monomer_mut_files(self, output_dir, z=1, series=None):
         """
-        Splits a Series of mutations into multiple files with at most Z mutations per file.
+        Split mutations into files of at most `z` mutations each, in the
+        Rosetta ddg_monomer mutfile format.
 
-        Args:
-            series (pd.Series): Series containing mutation strings.
-            output_dir (str): Directory to save the output files.
-            z (int): Maximum number of mutations per file.
+        Parameters
+        ----------
+        output_dir : str
+            Directory to write the mutation files into.
+        z : int, optional
+            Maximum number of mutations per file. Default is 1.
+        series : pandas.Series, optional
+            Mutation strings (e.g. "M14A"). Defaults to
+            `self.dms_input['mutant']` if not given.
+
+        Returns
+        -------
+        tuple of (list, list)
+            1-based file indices, and the corresponding file paths.
         """
         if series is None:
             series = self.dms_input['mutant'] # use the dms_input attribute if series is not provided
@@ -868,12 +829,26 @@ class MuteMe():
 
     def write_ddg_multimer_mut_files(self, output_dir, z=1, series=None, num_chains=2):
         """
-        Splits a Series of mutations into multiple files with at most Z mutations per file.
+        Split mutations into files of at most `z` mutations each, in the
+        Rosetta ddg_monomer multimer mutfile format (one mutation block
+        repeated per chain, with residue numbers offset by chain length).
 
-        Args:
-            series (pd.Series): Series containing mutation strings.
-            output_dir (str): Directory to save the output files.
-            z (int): Maximum number of mutations per file.
+        Parameters
+        ----------
+        output_dir : str
+            Directory to write the mutation files into.
+        z : int, optional
+            Maximum number of mutations per file. Default is 1.
+        series : pandas.Series, optional
+            Mutation strings (e.g. "M14A"). Defaults to
+            `self.dms_input['mutant']` if not given.
+        num_chains : int, optional
+            Number of identical chains in the multimer. Default is 2.
+
+        Returns
+        -------
+        tuple of (list, list)
+            1-based file indices, and the corresponding file paths.
         """
         if series is None:
             series = self.dms_input['mutant'] # use the dms_input attribute if series is not provided
@@ -908,10 +883,9 @@ class MuteMe():
                         resnum = int(resnum) + chain_len
         return file_idx_list, file_paths_list
     
-    def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, rosetta_bin, input_PDB_path, iterations, mutation_file, frag_nbrs):
-        
-        os.makedirs(cart_out_dir, exist_ok=True)
-        """Takes in a batch of cartesian ddg jobs and submits them to SLURM.
+    def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, input_PDB_path, iterations, mutation_file, frag_nbrs,rosetta_bin=ROSETTA_BIN_PATH,):
+        """Submit a batch of Rosetta cartesian_ddg jobs via Slurm.
+
         Parameters
         ----------
         job_name_str : str
@@ -920,8 +894,6 @@ class MuteMe():
             Batch number for the job.
         cart_out_dir : str
             Directory where the output files will be saved.
-        rosetta_bin : str
-            Path to the Rosetta binary directory.
         input_PDB_path : str
             Path to the input PDB file.
         iterations : int
@@ -930,12 +902,15 @@ class MuteMe():
             Path to the mutation file containing the mutations to be applied.
         frag_nbrs : int
             Number of fragment neighbors to consider.
-        
-        
+        rosetta_bin : str, optional
+            Path to the Rosetta binary directory. Defaults to `ROSETTA_BIN_PATH`.
+
         Returns
         -------
         str
-            Path to the submitted SLURM script."""
+            Path to the generated sbatch script.
+        """
+        os.makedirs(cart_out_dir, exist_ok=True)
 
         job_name=f"franz_cartddg_{job_name_str}"
 
@@ -943,7 +918,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=4
@@ -951,7 +925,6 @@ class MuteMe():
 
         #SBATCH --output={cart_out_dir}/{job_name}_%j.out
         #SBATCH --error={cart_out_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
 
         source activate rosetta_cml  # Load any required modules
@@ -999,8 +972,28 @@ class MuteMe():
 
         return slurm_script_path
 
-    def slurm_post_process_calc_ddg(self, job_name_str, ddg_files_dir, output_path ):
-        """Parse the ddg files and calculate ddg values"""
+    def slurm_post_process_calc_ddg(self, job_name_str, ddg_files_dir, output_path, conda_env=MUTEME_ENV ):
+        """Submit a Slurm job to parse Rosetta cartesian_ddg output into a table.
+
+        Runs `parse_cart_ddg.py` on the batch output files from
+        `slurm_franz_cartddg`.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        ddg_files_dir : str
+            Directory containing the per-batch cartesian_ddg output files.
+        output_path : str
+            Path to write the parsed ddG table to.
+        conda_env : str, optional
+            Name of the conda environment to activate before running the script (default is "muteme_env").
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+        """
 
         job_name=f"process_franz_cartddg_{job_name_str}"
 
@@ -1016,10 +1009,9 @@ class MuteMe():
 
         #SBATCH --output={ddg_files_dir}/{job_name}_%j.out
         #SBATCH --error={ddg_files_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate muteme_env  # Load any required modules
+        source activate {conda_env}  # Load any required modules
 
         python {PARSE_CARTDDG_PATH} --ddg_files_dir "{ddg_files_dir}" \\
                                     --wt_aa_seq "{self.seq}" \\
@@ -1039,7 +1031,38 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_esmc(self, job_name, conda_env, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT):
+    def slurm_esmc(self, job_name, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT,conda_env=EMC_ENV):
+        """Submit an ESM-C scoring job via Slurm.
+
+        Computes wt-marginal, single-mask-marginal, and full-mask-marginal
+        scores for the DMS input in one run, writing one CSV per strategy
+        to `output_dir`.
+
+        Parameters
+        ----------
+        job_name : str
+            Name for the job and its output files.
+        output_dir : str
+            Directory for Slurm logs, the generated sbatch script, and
+            the three scoring output CSVs.
+        model : str, optional
+            ESM-C model name. Default is "esmc_600m".
+        predict_script : str, optional
+            Path to the scoring script to run. Defaults to
+            `ESMC_PYTHON_SCRIPT` (`muteme/esmc/esmc.py`).
+        conda_env : str
+                    Conda environment to activate for the run.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+
+        Notes
+        -----
+        Runs CPU-only — the generated script sets
+        `CUDA_VISIBLE_DEVICES=""` and requests no GPU resources.
+        """
         os.makedirs(output_dir, exist_ok=True)
         stdout_log = os.path.join(output_dir, f"{job_name}.out")
         stderr_log = os.path.join(output_dir, f"{job_name}.err")
@@ -1052,10 +1075,6 @@ class MuteMe():
         #SBATCH --nodes=1
         #SBATCH --mem=100G
         #SBATCH -J {job_name}
-        #SBATCH --mail-user=idev@caltech.edu
-        #SBATCH --mail-type=BEGIN
-        #SBATCH --mail-type=END
-        #SBATCH --mail-type=FAIL
 
         #SBATCH --output {stdout_log} # STDOUT
         #SBATCH --error={stderr_log} # STDERR
@@ -1086,6 +1105,7 @@ class MuteMe():
     
     def parse_esmc_scores(self, esmc_intermediates_dir, esmc_output_prediction_path):
         """Parse the ESMC scores and save to a file.
+
         Parameters
         ----------
         esmc_intermediates_dir : str
@@ -1094,7 +1114,6 @@ class MuteMe():
             Path to the output CSV file where the final predictions will be saved.
         Returns
         -------
-
         None
             The function saves the parsed scores to the specified output file.
         """
@@ -1108,13 +1127,42 @@ class MuteMe():
 
         esmc_df.to_csv(esmc_output_prediction_path, index=False) 
 
-        # non_logp_cols = [col for col in esmc_df.columns if col != "mutant" and not col.endswith("logp")]
 
-        # esmc_df[non_logp_cols]
+    def slurm_protein_mpnnddg_singularity(self, job_name_str, run_dir, model_type, input_PDB_path, output_basename, conda_env=PROTEIN_MPNN_DDG_ENV):
+        """Submit a ProteinMPNN-ddG scoring job via Singularity, over Slurm.
 
+        Pulls the `proteinmpnn_ddg` Singularity image into `run_dir` if
+        not already present, then runs `predict.py` against chain A of
+        `input_PDB_path`.
 
-    def slurm_protein_mpnnddg_singularity(self, job_name_str, email, run_dir, model_type, input_PDB_path, output_basename, conda):
-        """Takes in a batch of"""
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        run_dir : str
+            Directory holding (or to hold) the Singularity image; also
+            bound into the container as `/workspace/input`.
+        model_type : str
+            ProteinMPNN-ddG model name, e.g. "v_48_020".
+        input_PDB_path : str
+            Path to the input PDB file.
+        output_basename : str
+            Output filename (written under `run_dir`).
+        conda_env : str
+            Conda environment to activate before running Singularity.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+
+        Notes
+        -----
+        Only scores chain A — not parameterized for other chains or
+        multimers. Requires a GPU: requests `--partition=gpu`,
+        `--gres=gpu:p100:1`, and runs the container with `singularity
+        exec --nv` for NVIDIA GPU access.
+        """
 
         job_name=f"protein_mpnn_ddg_{job_name_str}"
 
@@ -1131,18 +1179,15 @@ class MuteMe():
 
         #SBATCH --output={run_dir}/{job_name}_%j.out
         #SBATCH --error={run_dir}/{job_name}_%j.err
-        #SBATCH --mail-user={email}
 
-        source activate {conda}
+
+        source activate {conda_env}
 
         if [ ! -f {run_dir}proteinmpnn_ddg_1.0.0_base.sif ]; then
             singularity pull {run_dir}proteinmpnn_ddg_1.0.0_base.sif docker://ghcr.io/peptoneltd/proteinmpnn_ddg:1.0.0_base
         fi
 
         export MPLBACKEND=Agg  # Set Matplotlib to use a non-interactive backend
-
-        # singularity exec --nv {run_dir}proteinmpnn_ddg_1.0.0_base.sif \
-        # /opt/conda/bin/python3 -c "import jax; print(jax.devices())"
 
         # Run the command
         singularity exec --nv --bind {run_dir}:/workspace/input {run_dir}proteinmpnn_ddg_1.0.0_base.sif /opt/conda/bin/python3 /app/proteinmpnn_ddg/predict.py \\
@@ -1165,19 +1210,20 @@ class MuteMe():
         return slurm_script_path
     
     def parse_protein_mpnnddg_scores(self, input_file, output_file, positions=None, score_title="protein_mpnn"):
-        """Parse the protein mpnn ddg scores and save to a file.
+        """Parse ProteinMPNN-ddG scores into a per-mutant CSV.
 
         Parameters
         ----------
         input_file : str
-            Path to the input file containing the scores in .pt format.
+            Path to the raw ProteinMPNN-ddG output CSV.
         output_file : str
-            Path to the output file where the parsed scores will be saved as a .csv file.
-        positions : list, optional
-            List of positions to consider for parsing, by default None, will autofill with self.mut_pos
+            Path to write the parsed per-mutant scores to, as CSV.
+        positions : list of int, optional
+            0-indexed positions to keep. Defaults to `self.mut_pos` if
+            not given.
         score_title : str, optional
-            Title for the score column in the output file, by default "protein_mpnn_ddg"
-        
+            Prefix for the output score columns. Default is "protein_mpnn".
+
         Returns
         -------
         None
@@ -1191,8 +1237,34 @@ class MuteMe():
         return
     
 
-    def slurm_ligand_mpnn(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10):
-        """Takes in a batch of"""
+    def slurm_ligand_mpnn(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, conda_env=LIGAND_MPNN_ENV, no_batches=10):
+        """Submit a LigandMPNN scoring job via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        outdir : str
+            Working/output directory for the job, its sbatch script,
+            and Slurm logs.
+        package_bin : str
+            Directory containing LigandMPNN's `score.py`.
+        model_type : str
+            LigandMPNN model type.
+        model_path : str
+            Path to the LigandMPNN model checkpoint.
+        input_PDB_path : str
+            Path to the input PDB file.
+        conda_env : str, optional
+            Conda environment name or path to activate for the run. Default is `LIGAND_MPNN_ENV`.
+        no_batches : int, optional
+            Number of batches to split scoring into. Default is 10.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+        """
 
         job_name=f"ligand_mpnn_{job_name_str}"
 
@@ -1208,14 +1280,9 @@ class MuteMe():
 
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
+        source activate {conda_env}  # Load any required modules
 
-        source activate {env_path}  # Load any required modules
-
-        #temp_dir=$(mktemp -d)
-
-        #cd ${{temp_dir}}
         cd {outdir}
 
         # Run the LigandMPNN command
@@ -1248,8 +1315,34 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_protein_mpnn_homo_oligomer(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10):
-        """Takes in a batch of"""
+    def slurm_protein_mpnn_homo_oligomer(self, job_name_str, outdir,  model_type, model_path, input_PDB_path, conda_env=LIGAND_MPNN_ENV,package_bin=LIGAND_MPNN_BIN, no_batches=10):
+        """Submit a ProteinMPNN scoring job for a homo-oligomer via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        outdir : str
+            Working/output directory for the job, its sbatch script,
+            and Slurm logs.
+        model_type : str
+            ProteinMPNN model type.
+        model_path : str
+            Path to the ProteinMPNN model checkpoint.
+        input_PDB_path : str
+            Path to the input PDB file.
+        conda_env : str, optional
+            Conda environment name or path to activate for the run. Default is `LIGAND_MPNN_ENV`.
+        package_bin : str
+            Directory containing ProteinMPNN's `score.py`.
+        no_batches : int, optional
+            Number of batches to split scoring into. Default is 10.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+        """
 
         job_name=f"protein_mpnn_{job_name_str}"
 
@@ -1257,7 +1350,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1265,13 +1357,9 @@ class MuteMe():
 
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
-        source activate {env_path}  # Load any required modules
+        source activate {conda_env}  # Load any required modules
 
-        #temp_dir=$(mktemp -d)
-
-        #cd ${{temp_dir}}
         cd {outdir}
 
         # Run the Protein_MPNN command
@@ -1305,8 +1393,37 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_protein_mpnn_symm_residues(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, symmetry_residues, no_batches=10):
-        """Takes in a batch of"""
+    def slurm_protein_mpnn_symm_residues(self, job_name_str, outdir, model_type, model_path, input_PDB_path, symmetry_residues, no_batches=10, conda_env=LIGAND_MPNN_ENV, package_bin=LIGAND_MPNN_BIN):
+        """Submit a ProteinMPNN scoring job with symmetric residues via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        outdir : str
+            Working/output directory for the job, its sbatch script,
+            and Slurm logs.
+        model_type : str
+            ProteinMPNN model type.
+        model_path : str
+            Path to the ProteinMPNN model checkpoint.
+        input_PDB_path : str
+            Path to the input PDB file.
+        conda_env : str, optional
+            Conda environment name or path to activate for the run. Default is `LIGAND_MPNN_ENV`.
+        symmetry_residues : str
+            Residue groups to tie as symmetric, passed through to
+            ProteinMPNN's `--symmetry_residues`.
+        no_batches : int, optional
+            Number of batches to split scoring into. Default is 10.
+        package_bin : str
+                    Directory containing ProteinMPNN's `score.py`.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+        """
 
         job_name=f"protein_mpnn_{job_name_str}"
 
@@ -1314,7 +1431,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1322,14 +1438,10 @@ class MuteMe():
 
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate {env_path}  # Load any required modules
+        source activate {conda_env}  # Load any required modules
 
-        #temp_dir=$(mktemp -d)
-
-        #cd ${{temp_dir}}
         cd {outdir}
 
         # Run the Protein_MPNN command
@@ -1363,8 +1475,34 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_protein_mpnn_monomer(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, env_path, no_batches=10):
-        """Takes in a batch of"""
+    def slurm_protein_mpnn_monomer(self, job_name_str, outdir, model_type, model_path, input_PDB_path, conda_env=LIGAND_MPNN_ENV,  package_bin=LIGAND_MPNN_BIN, no_batches=10):
+        """Submit a ProteinMPNN scoring job for a monomer via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        outdir : str
+            Working/output directory for the job, its sbatch script,
+            and Slurm logs.
+        model_type : str
+            ProteinMPNN model type.
+        model_path : str
+            Path to the ProteinMPNN model checkpoint.
+        input_PDB_path : str
+            Path to the input PDB file.
+        conda_env : str, optional
+            Conda environment name or path to activate for the run. Default is `LIGAND_MPNN_ENV`.
+        no_batches : int, optional
+            Number of batches to split scoring into. Default is 10.
+        package_bin : str, optional
+            Directory containing ProteinMPNN's `score.py`. Default is `LIGAND_MPNN_BIN`.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+        """
 
         job_name=f"protein_mpnn_{job_name_str}"
 
@@ -1372,7 +1510,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1380,14 +1517,10 @@ class MuteMe():
 
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
 
-        source activate {env_path}  # Load any required modules
+        source activate {conda_env}  # Load any required modules
 
-        #temp_dir=$(mktemp -d)
-
-        #cd ${{temp_dir}}
         cd {outdir}
 
         # Run the Protein_MPNN command
@@ -1421,25 +1554,31 @@ class MuteMe():
         return slurm_script_path
     
     def parse_ligand_mpnn_scores(self, ligand_mpnn_intermediates_dir, output_file, positions=None, protein_seq=None, score_title="ligand_mpnn"):
-        """Parse the ligand mpnn scores and save to a file.
+        """Parse LigandMPNN scores into a per-mutant CSV.
+
+        Converts each `.pt` file in `ligand_mpnn_intermediates_dir` to a
+        CSV (written into the same directory), then merges all CSVs
+        there into one table keyed on `mutant`.
 
         Parameters
         ----------
         ligand_mpnn_intermediates_dir : str
-            Path to the directory containing the intermediate .pt files generated by LigandMPNN.
+            Path to the directory containing the intermediate `.pt`
+            files generated by LigandMPNN. Per-file CSVs are also
+            written here — see Notes.
         output_file : str
-            Path to the output file where the parsed scores will be saved as a .csv file.
+            Path to write the final merged per-mutant scores to, as CSV.
         positions : list, optional
-            List of positions to consider for parsing, by default None, will autofill with self.mut_pos
+            Positions to consider for parsing. Defaults to `self.mut_pos`.
         protein_seq : str, optional
-            The amino acid sequence of the protein, by default None, will autofill with self.seq
+            Amino acid sequence of the protein. Defaults to `self.seq`.
         score_title : str, optional
-            Title for the score column in the output file, by default "ligand_mpnn"
-        
+            Prefix for the output score columns. Default is "ligand_mpnn".
+
         Returns
         -------
         None
-            The function saves the parsed scores to the specified output file.
+            The function saves the parsed scores to `output_file`.
         """
         if positions is None:
             positions = self.mut_pos
@@ -1465,22 +1604,29 @@ class MuteMe():
         return 
 
 
-    def slurm_progen_2_likelihood(self, job_name_str, env, model, progen_dir, out_dir):
-        """ Function to submit a SLURM job for scoring mutants using Progen2 likelihood model.
+    def slurm_progen_2_likelihood(self, job_name_str,  model, out_dir, conda_env=PROGEN_ENV, progen_dir=PROGEN_DIR_PATH):
+        """Submit one Slurm job per mutant to score with ProGen2 likelihood.
+
+        Unlike the other `slurm_*` methods, this submits a separate job
+        for every row in `self.dms_input` rather than one job for the
+        whole batch.
+
         Parameters
         ----------
         job_name_str : str
             String to be included in the job name for identification.
+        conda_env : str, optional
+            Conda environment to activate for the run. Default is `PROGEN_ENV`.
         model : str
-            Name of Progen2 model.
+            Name of the ProGen2 model.
         progen_dir : str
-            Directory where the Progen2 scripts are located.
+            Directory containing ProGen2's `likelihood.py`.
         out_dir : str
-            Directory where the output files will be saved.
+            Directory for the per-mutant sbatch scripts and Slurm logs.
 
         Returns
         -------
-        None 
+        None
         """
         progen2_scores_dir = os.path.join(out_dir, "individual_scores")
         os.makedirs(progen2_scores_dir, exist_ok=True)
@@ -1502,11 +1648,10 @@ class MuteMe():
             #SBATCH --mem=16G
 
             #SBATCH --output={out_dir}/{job_name}_%j.out
-            ##SBATCH --error={out_dir}/{job_name}_%j.err
-            #SBATCH --mail-user=idev@caltech.edu
+            #SBATCH --error={out_dir}/{job_name}_%j.err
 
             cd {progen_dir}
-            source activate {env}  # Load any required modules
+            source activate {conda_env}  # Load any required modules
 
             python3 {progen2_likelihood_py} --model {model} --context "1{context}2" 
 
@@ -1522,26 +1667,63 @@ class MuteMe():
         return
     
     def parse_progen2_scores(self, model_outputs_dir, output_path):
-        """Parse the Progen2 scores and save to a file.
+        """Parse ProGen2 likelihood outputs into a per-mutant score table.
 
         Parameters
         ----------
         model_outputs_dir : str
-            Path to the directory containing the Progen2 model output files.
+            Directory containing one `progen2_*.out` file per mutant, as
+            written by `slurm_progen_2_likelihood`.
         output_path : str
-            Path to the output file where the parsed scores will be saved as a .csv file.
-        
+            Path to write the parsed scores to, as CSV.
+
         Returns
         -------
         None
-            The function saves the parsed scores to the specified output file.
+            The function saves the parsed scores to `output_path`.
+
+        Notes
+        -----
         """
         process_progen(model_outputs_dir=model_outputs_dir, output_path=output_path)
 
         return 
 
 
-    def slurm_esm_msa_1b_scoring(self, job_name_str, conda_env, msa_path, out_dir, model="esm_msa1b_t12_100M_UR50S", strategy="masked-marginals",  mut_col="mutant", msa_int=1024, offset=1):
+    def slurm_esm_msa_1b_scoring(self, job_name_str, msa_path, out_dir,conda_env=ESMFOLD_ENV, model="esm_msa1b_t12_100M_UR50S", strategy="masked-marginals",  mut_col="mutant", msa_int=1024, offset=1):
+        """Submit an ESM-MSA-1b scoring job (single-mask and full-mask) via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        conda_env : str
+            Conda environment to activate for the run.
+        msa_path : str
+            Path to the MSA file to score against.
+        out_dir : str
+            Directory for the generated sbatch script, Slurm logs, and
+            scoring output.
+        model : str, optional
+            ESM-MSA-1b model name. Default is "esm_msa1b_t12_100M_UR50S".
+        strategy : str, optional
+            Scoring strategy. Default is "masked-marginals".
+        mut_col : str, optional
+            Column in the DMS input naming the mutant. Default is "mutant".
+        msa_int : int, optional
+            Number of MSA sequences to sample. Default is 1024.
+        offset : int, optional
+            1-based offset applied to mutation positions. Default is 1.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        Currently runs CPU-only
+        """
+        
         job_name=f"esm_msa_1b_{job_name_str}"
 
         slurm_script = textwrap.dedent(f"""\
@@ -1550,12 +1732,7 @@ class MuteMe():
         #SBATCH --cpus-per-task=24
         #SBATCH --nodes=1
         #SBATCH --mem=100G
-        ##SBATCH --gres=gpu:p100:1
-        ##SBATCH --partition=gpu
-        #SBATCH -J "esm_msa_1b"
-        #SBATCH --mail-user=idev@caltech.edu
-        #SBATCH --account=shapirolab
-
+        #SBATCH -J "{job_name}"
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
@@ -1593,7 +1770,34 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_format_tranception_msa(self, job_name_str, conda_env, msa_input, output_dir, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3):
+    def slurm_format_tranception_msa(self, job_name_str,  msa_input, output_dir, conda_env=TRANCEPTION_ENV, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3):
+        """Submit a job to clean and focus-trim an MSA for Tranception, via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        conda_env : str
+            Conda environment to activate for the run.
+        msa_input : str
+            Path to the input a3m MSA.
+        output_dir : str
+            Directory for the generated sbatch script, Slurm logs, and
+            the formatted MSA/weights output.
+        theta : float, optional
+            Sequence reweighting threshold. Default is 0.2.
+        thresh_sequence_frac_gaps : float, optional
+            Max fraction of gaps allowed per sequence. Default is 0.5.
+        thresh_focus_cols_frac_gaps : float, optional
+            Max fraction of gaps allowed per focus column. Default is 0.3.
+
+        Returns
+        -------
+        tuple of (str, str)
+            Paths to the (not-yet-generated) MSA weights file and the
+            focus-trimmed MSA.
+        """
+         
         job_name=f"tranception_msa_format_{job_name_str}"
 
         base_name = os.path.basename(msa_input).replace('.a3m', '')
@@ -1633,7 +1837,38 @@ class MuteMe():
 
         return weights_path, output_path
     
-    def slurm_tranception_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6):
+    def slurm_tranception_scoring(self, job_name_str,  model_checkpoint, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6, conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
+        """Submit a Tranception with inference-time retrieval scoring job via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        tranception_dir : str, optional
+            Directory containing Tranception's `score_tranception_proteingym.py`. Default is `TRANCEPTION_DIR`.
+        conda_env : str, optional
+            Conda environment to activate for the run. Default is `TRANCEPTION_ENV`.
+        model_checkpoint : str
+            Path to the Tranception model checkpoint.
+        msa_path : str
+            Path to the (focus-trimmed) MSA file.
+        msa_weights_path : str
+            Path to the MSA sequence-weights file.
+        msa_start : int
+            Start position of the MSA region to use.
+        msa_end : int
+            End position of the MSA region to use.
+        out_dir : str
+            Directory for the generated sbatch script, Slurm logs, and
+            scoring output.
+        retrieval_inference_weight : float, optional
+            Weight given to retrieval at inference time. Default is 0.6.
+
+        Returns
+        -------
+        None
+        """
+        
         job_name=f"tranception_scoring_{job_name_str}"
         script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
         dms_dir = os.path.dirname(self.dms_input_path)
@@ -1648,7 +1883,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1656,7 +1890,6 @@ class MuteMe():
 
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
         source activate {conda_env}  # Load any required modules
 
@@ -1686,8 +1919,29 @@ class MuteMe():
 
         return
     
-    def slurm_tranception_autoregressive_scoring(self, job_name_str, tranception_dir, conda_env, model_checkpoint, out_dir):
-        job_name=f"tranception_scoring_{job_name_str}"
+    def slurm_tranception_autoregressive_scoring(self, job_name_str,  model_checkpoint, out_dir, conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
+        """Submit a Tranception autoregressive (no-retrieval) scoring job via Slurm.
+
+        Parameters
+        ----------
+        job_name_str : str
+            String to be included in the job name for identification.
+        tranception_dir : str, optional
+            Directory containing Tranception's `score_tranception_proteingym.py`. Default is `TRANCEPTION_DIR`.
+        conda_env : str, optional
+            Conda environment to activate for the run. Default is `TRANCEPTION_ENV`.
+        model_checkpoint : str
+            Path to the Tranception model checkpoint.
+        out_dir : str
+            Directory for the generated sbatch script, Slurm logs, and
+            scoring output.
+
+        Returns
+        -------
+        None
+        """
+        
+        job_name=f"tranception_autoregressive_{job_name_str}"
         script_score_tranception = os.path.join(tranception_dir, "score_tranception_proteingym.py")
         dms_dir = os.path.dirname(self.dms_input_path)
         dms_filename = os.path.basename(self.dms_input_path)
@@ -1696,7 +1950,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1704,7 +1957,6 @@ class MuteMe():
 
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
-        #SBATCH --mail-user=idev@caltech.edu
 
         source activate {conda_env}  # Load any required modules
         
@@ -1726,7 +1978,23 @@ class MuteMe():
 
         return
 
-    def parse_tranception_outputs(self, traception_msa_dir_list, output_path):  
+    def parse_tranception_outputs(self, traception_msa_dir_list, output_path):
+        """Parse Tranception outputs across MSAs into one per-mutant CSV.
+
+        For each MSA directory, looks in every subdirectory for a score
+        file and processes it to extract the relevant marginal scores.
+
+        Parameters
+        ----------
+        traception_msa_dir_list : list of str
+            Paths to the MSA output directories to parse.
+        output_path : str
+            Path to write the merged per-mutant scores to, as CSV.
+
+        Returns
+        -------
+        None
+        """  
         dms_input_df=pd.read_csv(self.dms_input_path)
         all_scores_df = dms_input_df[["mutant"]]
         for msa_dir_path in traception_msa_dir_list:
@@ -1755,8 +2023,46 @@ class MuteMe():
         all_scores_df.to_csv(output_path, index=False)
 
     
-    def slurm_glm2_embeddings(self, job_name, conda_env, input_path, output_dir, protein_index=0, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT, protein_sequence=None):
-        
+    def slurm_glm2_embeddings(self, job_name, input_path, output_dir, protein_index=0, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT, protein_sequence=None, conda_env=GLM2_ENV):
+        """Submit a gLM2 embedding/scoring job via Slurm.
+
+        Parameters
+        ----------
+        job_name : str
+            Full job name
+        conda_env : str, optional
+            Conda environment to activate for the run. Default is `GLM2_ENV`.
+        input_path : str
+            Path to the gLM2 input file. Written by this call if
+            `create_input` is True; otherwise must already exist.
+        output_dir : str
+            Directory for Slurm logs, the generated sbatch script, and
+            the embeddings output.
+        protein_index : int, optional
+            Index of this protein in a multi-sequence batch. Default is 0.
+        create_input : bool, optional
+            If True (default), writes `input_path` as `self.seq` prefixed
+            with gLM2's `"<+>"` tag. If False, `input_path` must already exist.
+        predict_script : str, optional
+            Path to the scoring script to run. Defaults to
+            `GLM2_EMBEDDINGS_PYTHON_SCRIPT` (`muteme/glm2/glm2_embeddings.py`).
+        protein_sequence : str, optional
+            Sequence to pass to the scoring script. Defaults to `self.seq`.
+
+        Returns
+        -------
+        str
+            Path to the generated sbatch script.
+
+        Raises
+        ------
+        FileNotFoundError
+            If `create_input` is False and `input_path` does not exist.
+
+        Notes
+        -----
+        This uses GPU resources as specified in the SLURM script.
+        """
         if create_input:
             # Create the input file for GLM2 embeddings. Only useful for single protein sequences that don't consider context
             with open(input_path, "w") as f:
@@ -1781,10 +2087,6 @@ class MuteMe():
         #SBATCH -J {job_name}
         #SBATCH --gres=gpu:p100:1
         #SBATCH --partition=gpu
-        #SBATCH --mail-user=idev@caltech.edu
-        #SBATCH --mail-type=BEGIN
-        #SBATCH --mail-type=END
-        #SBATCH --mail-type=FAIL
 
         #SBATCH --output {stdout_log} # STDOUT
         #SBATCH --error={stderr_log} # STDERR

@@ -3,35 +3,57 @@ import os
 
 import pandas as pd
 import numpy as np
-
-from scipy.stats import spearmanr
-import seaborn as sns
 import re
+import seaborn as sns
+
 from scipy.stats import spearmanr
 from scipy.spatial.distance import squareform
 from scipy.cluster import hierarchy
 from matplotlib import pyplot as plt
-
 from scipy.stats import zscore
-import re
 
 from Bio.Seq import Seq
-
 from aaindex import aaindex1
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
 
 # Get the absolute path to the muteme directory
-muteme_path = "/resnick/groups/shapirolab/idev/data/semper_mutate/MuteMe/muteme"
+muteme_path = os.path.dirname(os.path.abspath(__file__))
 
 # Add the parent directory of muteme to sys.path
-sys.path.append(os.path.abspath(muteme_path))
+sys.path.append(muteme_path)
 
 # Now, import the function or class
-import muteme_analysis_utils as mmutils
+import muteme_analyze_utils as mmutils
 
 def check_mutation(wt_aa_seq, mut_aa_seq):
+    """
+    Find amino acid differences between a wild-type and mutant sequence.
+
+    Parameters
+    ----------
+    wt_aa_seq : str
+        Wild-type amino acid sequence.
+    mut_aa_seq : str
+        Mutant amino acid sequence, compared position by position against
+        ``wt_aa_seq``
+
+    Returns
+    -------
+    tuple of str
+        One entry per differing position, formatted as ``"{wt}{1-based pos}{mut}"``.
+
+    Raises
+    ------
+    ValueError
+        If ``wt_aa_seq`` and ``mut_aa_seq`` differ in length.
+    """
+    if len(wt_aa_seq) != len(mut_aa_seq):
+        raise ValueError(
+            f"Length mismatch: wild-type is {len(wt_aa_seq)} aa, "
+            f"mutant is {len(mut_aa_seq)} aa."
+        )
     # check where the sequences differ
     differences = []
     for i in range(len(wt_aa_seq)):
@@ -67,8 +89,17 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         Number of standard deviations to use for outlier detection based on mean bottom Jaccard overlap. Default is 2.0.
     bandit_factor : float, optional
         Factor to scale the standard deviation when selecting mutants for experimental testing. Default is 3.
-        """
-    
+
+    Returns
+    -------
+    pd.DataFrame
+        One row per selected single or full mutant, with the recoded nucleotide
+        and amino acid sequences and any QC errors.
+
+    Notes
+    -----
+    Writes analysis CSVs and plots into subdirectories of ``EXP_DIR``.
+    """
 
     # create file structure for analysis
     os.makedirs(EXP_DIR, exist_ok=True)
@@ -123,8 +154,8 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     JACCARD_BOTTOM_CLASS_DIR = os.path.join(JACCARD_BOTTOM_DIR, "by_model_class")
     os.makedirs(JACCARD_BOTTOM_CLASS_DIR, exist_ok=True)
 
-    JACCARD_BOTTTOM_FINAL_DIR = os.path.join(JACCARD_BOTTOM_DIR, "final_model_set")
-    os.makedirs(JACCARD_BOTTTOM_FINAL_DIR, exist_ok=True)
+    JACCARD_BOTTOM_FINAL_DIR = os.path.join(JACCARD_BOTTOM_DIR, "final_model_set")
+    os.makedirs(JACCARD_BOTTOM_FINAL_DIR, exist_ok=True)
 
     JACCARD_TOP_DIR = os.path.join(JACCARD_DIR, "top")
     os.makedirs(JACCARD_TOP_DIR, exist_ok=True)
@@ -164,6 +195,13 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         else:
             print(f"Skipping {output_dir}, no prediction.csv found.")
 
+    for col in master_df.columns:
+        if col == "mutant":
+            continue
+        n_missing = master_df[col].isna().sum()
+        if n_missing > 0:
+            print(f"Warning: {col} is missing predictions for {n_missing} mutants.")
+   
     # keep the columns that have the words marginal, neg_ddg, logit_difference, avg_score and drop the columns that contain "position_" or "logp"
     cols = [col for col in master_df.columns if "logp" not in col]
     cols = [col for col in cols if "progen2_ll_sum_" not in col]
@@ -225,7 +263,6 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     master_df.to_csv(os.path.join(ANALYSIS_DIR, "global_and_position_per_model_zscored_master_df.csv"), index=False)
 
 
-
     ####### MAKE PLOTS BASED ON GLOOBAL AND POSITION Z-SCORED DATAFRAME #########
     print("Making analysis plots based on global and position normalized data...")
     master_df = pd.read_csv(os.path.join(ANALYSIS_DIR, "global_and_position_per_model_zscored_master_df.csv") )
@@ -245,7 +282,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     mmutils.plot_spearmanr(corr_mat, all_model_cols, subtitle="All Models", savepath=save_path)
 
     save_path = os.path.join(CLUSTERMAP_ALL_DIR, "clustermap_all_models.png")
-    mmutils.plot_heirarchical_clustering(corr_mat, all_model_cols, subtitle="All Models", savepath=save_path)
+    mmutils.plot_hierarchical_clustering(corr_mat, all_model_cols, subtitle="All Models", savepath=save_path)
 
     save_path = os.path.join(JACCARD_ALL_BOTTOM_DIR, "jaccard_bottom_all_models.png")
     bottom_jac_df = mmutils.calc_jaccard_matrix(master_df, all_model_cols, percentile=bottom_perc, mode="bottom")
@@ -279,11 +316,14 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     # this is bonus information, we won't use it to remove models from analysis
     for position in master_df['position'].unique():
         pos_df = master_df[master_df['position'] == position]
-        bottom_jac_df = mmutils.calc_jaccard_matrix(pos_df, all_model_cols, percentile=bottom_perc, mode="bottom")
-        mean_bottom_jac_df = mmutils.calc_mean_jaccard(bottom_jac_df)
-        outlier_dict_pos = mmutils.flag_outlier_models(mean_bottom_jac_df, num_stds=outlier_std_cutoff)
-        print(f"Position {position} outlier models:")
-        print(outlier_dict_pos)
+        try:
+            bottom_jac_df = mmutils.calc_jaccard_matrix(pos_df, all_model_cols, percentile=bottom_perc, mode="bottom")
+            mean_bottom_jac_df = mmutils.calc_mean_jaccard(bottom_jac_df)
+            outlier_dict_pos = mmutils.flag_outlier_models(mean_bottom_jac_df, num_stds=outlier_std_cutoff)
+            print(f"Position {position} outlier models:")
+            print(outlier_dict_pos)
+        except ValueError as e:
+            print(f"Skipping per-position outlier check for position {position}: {e}")
 
     if remove_outliers:
         print("Removing outlier models from further analysis based on global jaccard overlap...")
@@ -308,9 +348,6 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
 
     structure_cols = [c for c in models_no_outliers if ("neg_ddg" in c) or ("logit_difference" in c) or ("ligand" in c) or ("protein_mpnn" in c) ]
     
-    # # drop protein_mpnn_ddg
-    # structure_cols = [c for c in structure_cols if "difference_ddg" not in c]
-
     models_by_class = {"esm_msa_1b": [col for col in msa_1b_cols if col in models_no_outliers],
                         "tranception_with_retrieval" : [col for col in tranception_msa_cols if col in models_no_outliers],
                             "mlm_ar_methods": [col for col in LLM_cols if col in models_no_outliers],
@@ -327,7 +364,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         mmutils.plot_spearmanr(corr_mat, list_of_cols, subtitle=class_type, savepath=save_path)
 
         save_path = os.path.join(CLUSTERMAP_CLASS_DIR, f"{class_type}_clustermap.png")
-        mmutils.plot_heirarchical_clustering(corr_mat, list_of_cols, subtitle=class_type, savepath=save_path)
+        mmutils.plot_hierarchical_clustering(corr_mat, list_of_cols, subtitle=class_type, savepath=save_path)
         
         save_path = os.path.join(JACCARD_BOTTOM_CLASS_DIR, f"{class_type}_jaccard_bottom_{bottom_perc}_matrix.png")
         bottom_jac_df = mmutils.calc_jaccard_matrix(master_df, list_of_cols, percentile=bottom_perc, mode="bottom")
@@ -449,13 +486,13 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     mmutils.plot_spearmanr(corr_mat, final_model_set, subtitle="Final Models", savepath=save_path)
 
     save_path = os.path.join(CLUSTERMAP_FINAL_DIR, "clustermap_final_models.png")
-    mmutils.plot_heirarchical_clustering(corr_mat, final_model_set, subtitle="Final Models", savepath=save_path)
+    mmutils.plot_hierarchical_clustering(corr_mat, final_model_set, subtitle="Final Models", savepath=save_path)
 
-    save_path = os.path.join(JACCARD_BOTTTOM_FINAL_DIR, "jaccard_bottom_final_models.png")
+    save_path = os.path.join(JACCARD_BOTTOM_FINAL_DIR, "jaccard_bottom_final_models.png")
     bottom_jac_df = mmutils.calc_jaccard_matrix(master_df, final_model_set, percentile=bottom_perc, mode="bottom")
     mmutils.plot_jaccard_matrix(bottom_jac_df, title=f"Final models Jaccard Bottom {bottom_perc} Percentile", savepath=save_path)
 
-    save_path = os.path.join(JACCARD_BOTTTOM_FINAL_DIR, f"final_models_jaccard_bottom_{bottom_perc}_mean_bar.png")
+    save_path = os.path.join(JACCARD_BOTTOM_FINAL_DIR, f"final_models_jaccard_bottom_{bottom_perc}_mean_bar.png")
     mean_bottom_jac_df = mmutils.calc_mean_jaccard(bottom_jac_df)
     mmutils.plot_mean_jaccard(mean_bottom_jac_df, title=f"Final Models Mean Jaccard Bottom {bottom_perc} Percentile", savepath=save_path)
 
@@ -599,7 +636,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         # cluster mutants based on distances
         reps, sum_df = mmutils.cluster_representatives(dissim_df, n_clusters=4)
         
-        # summarize clusters and distances to methionine
+        # summarize clusters and distances to WT residue
         sum_df = pca_df.merge(sum_df, left_on="Amino Acid", right_on="item", how="left")
         sum_df = sum_df.merge(dissim_df.loc[:, wt_res], left_on="Amino Acid", right_index=True, how="left").rename(columns={wt_res: f"distance_to_{wt_res}"})
         
@@ -612,9 +649,9 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
             print(f"Position {pos} - Selected mutant: {wt_res}{pos}{top_mut}")
 
 
-        # pick most similar physio-chemical mutant to Methionine
+        # pick most similar physio-chemical mutant to WT residue
         physio_chem_mut = sum_df[sum_df["Amino Acid"] != wt_res].sort_values(by=f"distance_to_{wt_res}", ascending=True)["Amino Acid"].values[0]
-        print(f"Position {pos} - Most similar physio-chemical mutant to Methionine is: {physio_chem_mut}")
+        print(f"Position {pos} - Most similar physio-chemical mutant to WT residue is: {physio_chem_mut}")
         mutants_to_test.append({"mutant" : f"{wt_res}{pos}{physio_chem_mut}", "reason": "similar physio-chem to wt"})
 
         
@@ -627,7 +664,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         for div_ex in diverse_extra:
             mutants_to_test.append({"mutant" : f"{wt_res}{pos}{div_ex}", "reason": "diverse from wt"})
         
-        print(f"Position {pos} - Most representative and diverse mutant to Methionine is: {diverse_extra.values}")
+        print(f"Position {pos} - Most representative and diverse mutant to WT residue is: {diverse_extra.values}")
     
     
     
@@ -643,6 +680,9 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     # for each model (regardless of whether it was used in the final model set), pick the highest scoring mutation at each position
     for col in score_cols:
         muts_by_model = []
+        if master_df[col].isna().all():
+            print(f"Warning: skipping full-mutant selection for {col}, all predictions are NaN.")
+            continue
         for position in master_df['position'].unique():
             pos_df = master_df[master_df['position'] == position]
             # make sure it doesn't pick the wildtype mutation
@@ -657,7 +697,6 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     master_rank_df = master_rank_df[master_rank_df["mutant"].apply(lambda x: x[0] != x[-1])]
     master_rank_df = master_rank_df.set_index("mutant")
     master_rank_df["summed_score"] = master_rank_df[final_model_set].sum(axis=1)
-    master_rank_df.groupby("position")["summed_score"].idxmax()
     muts_by_model = master_rank_df.groupby("position")["summed_score"].idxmax().values.tolist()
     full_mut_list.append({"reason": "consensus_top_ranked", "mutant": tuple(muts_by_model)})
 
@@ -666,7 +705,6 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     master_global_rank_df = master_global_rank_df[master_global_rank_df["mutant"].apply(lambda x: x[0] != x[-1])]
     master_global_rank_df = master_global_rank_df.set_index("mutant")
     master_global_rank_df["summed_score"] = master_global_rank_df[final_model_set].sum(axis=1)
-    master_global_rank_df.groupby("position")["summed_score"].idxmax()
     muts_by_model = master_global_rank_df.groupby("position")["summed_score"].idxmax().values.tolist()
     full_mut_list.append({"reason": "global_consensus_top_ranked", "mutant": tuple(muts_by_model)})
 
@@ -723,7 +761,7 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
         mut_list = [ i for i in row['mutant']]
 
         mut_nt = muteme_obj.generate_variant(mut_list)[0]
-        mut_aa = Seq(mut_nt).translate()
+        mut_aa = Seq(mut_nt).translate(to_stop=True)
 
         combined_df.at[index, 'mut_nt_seq'] = mut_nt
         combined_df.at[index, 'mut_aa_seq'] = str(mut_aa)

@@ -3,9 +3,9 @@ import re
 import os
 import argparse
 import numpy as np
-os.environ['TRANSFORMERS_CACHE'] = 'resnick/groups/shapirolab/idev/packages/model_cache'
-
-
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from config import MODEL_CACHE
 import pandas as pd
 import torch
 from transformers import AutoModel, AutoTokenizer, AutoModelForMaskedLM

@@ -1,3 +1,0 @@
-# CHECK THE CODON DICT IS IN ORDER OF INCREASING USAGE TO DECREASING FOR CODONS IN EACH AMINO ACID CATEGORY.
-AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
-
