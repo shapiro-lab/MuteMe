@@ -49,7 +49,7 @@ BASE_DIR = os.path.dirname(__file__)
 ESMC_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esmc', 'esmc.py')
 ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esm-msa-1b', 'predict_full_mask_cpu.py')
 ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esm-msa-1b', 'predict_single_mutant_cpu.py')
-TRANCEPTION_FORMAT_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'tranception_format_msa.py')
+TRANCEPTION_FORMAT_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'tranception', 'tranception_format_msa.py')
 GLM2_EMBEDDINGS_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'glm2', 'glm2_embeddings.py')
 ROSETTA_RELAX_XML_PATH = os.path.join(BASE_DIR, 'vars', 'rosetta_relax_Frenz2020.xml')
 PARSE_CARTDDG_PATH = os.path.join(BASE_DIR, "rosetta_cartesian_ddg", 'parse_cart_ddg.py')
@@ -497,6 +497,7 @@ class MuteMe():
         """
         mut_seq_nt = self.seq_nt
         failed = []
+        print("Warning: Variant generation code may be unstable if mutation is in last four codons of protein.")
         for mut in mutation_list:
             wt_aa = mut[0]
             pos = int(mut[1:-1]) - 1  # Convert to 0-indexed
@@ -827,7 +828,7 @@ class MuteMe():
 
         return file_idx_list, file_paths_list
 
-    def write_ddg_multimer_mut_files(self, output_dir, z=1, series=None, num_chains=2):
+    def write_ddg_multimer_mut_files(self, output_dir, z=1, series=None, num_chains=6):
         """
         Split mutations into files of at most `z` mutations each, in the
         Rosetta ddg_monomer multimer mutfile format (one mutation block
@@ -843,13 +844,15 @@ class MuteMe():
             Mutation strings (e.g. "M14A"). Defaults to
             `self.dms_input['mutant']` if not given.
         num_chains : int, optional
-            Number of identical chains in the multimer. Default is 2.
+            Number of identical chains in the multimer. Default is 6.
 
         Returns
         -------
         tuple of (list, list)
             1-based file indices, and the corresponding file paths.
         """
+
+        print("Warning: Multimer ddg can only be used with 6 chains containing 6 mutations as implemented.\nEdits may be required for other configurations.")
         if series is None:
             series = self.dms_input['mutant'] # use the dms_input attribute if series is not provided
         
@@ -1088,7 +1091,6 @@ class MuteMe():
             --model_name {model} \
             --output_dir {output_dir} \
             --wt_aa_sequence {self.seq} \
-            --file_basename {self.user_seq_id} \
             --dms_input_path {self.dms_input_path} \
             """)
 
@@ -1272,7 +1274,6 @@ class MuteMe():
         #!/bin/bash
         #SBATCH --job-name={job_name}
         #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1811,8 +1812,6 @@ class MuteMe():
         #SBATCH --nodes=1
         #SBATCH --mem=100G
         #SBATCH -J {job_name}
-        #SBATCH --mail-user=idev@caltech.edu
-        #SBATCH --account=shapirolab
 
         #SBATCH --output={output_dir}/{job_name}_%j.out
         #SBATCH --error={output_dir}/{job_name}_%j.err
@@ -2011,6 +2010,12 @@ class MuteMe():
                
                 scores_df["mutant"] = scores_df['mutated_sequence'].apply(lambda x: get_mutation_string(self.seq, x))
                 scores_df = dms_input_df[["mutant"]].merge(scores_df, on="mutant", how="left")
+                # check if any nans are for non-wild type
+                if scores_df.isna().any().any():
+                    nan_rows = scores_df[scores_df.isna().any(axis=1)]
+                    for idx, row in nan_rows.iterrows():
+                        if row["mutant"][-1] != row["mutant"][0]:  # Assuming the wild-type residue is the first character of the mutant string
+                            raise ValueError(f"NaN found for non-wild type mutant: {row['mutant']}")
                 scores_df = scores_df.fillna(0.0)
                 scores_df["position"] = scores_df["mutant"].str.extract(r"[\w]{1}(\d+)[\w]{1}")[0].astype(int)
 

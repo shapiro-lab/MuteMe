@@ -7,17 +7,14 @@ mutant,reason,in_final_model_set
 "('M67E', 'M90L', 'M129A', 'M130R', 'M143R', 'M150A', 'M192E', 'M196N')",['gvpf_uniref_nr_cov_75_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score'],False
 "('M67E', 'M90L', 'M129E', 'M130N', 'M143R', 'M150R', 'M192E', 'M196N')",['gvpf_uniref_nr_Tranception_Large_retrieval_0.6_substitutions_avg_score'],True
 "('M67E', 'M90L', 'M129N', 'M130P', 'M143P', 'M150I', 'M192D', 'M196A')","['gvpf_colabfold_uniref_Tranception_Large_retrieval_0.6_substitutions_avg_score_x', 'gvpf_colabfold_uniref_Tranception_Large_retrieval_0.6_substitutions_avg_score_y']",False
-"('M67F', 'M90F', 'M129V', 'M130F', 'M143Y', 'M150L', 'M192I', 'M196F')",['similar_physio_chem_to_wt'],False
 "('M67I', 'M90E', 'M129L', 'M130L', 'M143L', 'M150T', 'M192L', 'M196L')",['esmc_600m_single_mask_marginal'],True
 "('M67I', 'M90I', 'M129L', 'M130L', 'M143L', 'M150I', 'M192L', 'M196I')","['esm_msa1b_t12_100M_UR50S_gvpf_colabfold_mgnify_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpf_colabfold_mgnify_single_mask_marginal']",False
 "('M67I', 'M90L', 'M129L', 'M130L', 'M143L', 'M150L', 'M192L', 'M196L')",['statistic_lcb_ci'],False
-"('M67I', 'M90L', 'M129V', 'M130L', 'M143L', 'M150L', 'M192L', 'M196L')",['top_count_across_models_1'],False
 "('M67I', 'M90Q', 'M129A', 'M130E', 'M143Q', 'M150G', 'M192L', 'M196V')",['esmc_600m_full_mask_marginal'],False
 "('M67I', 'M90Q', 'M129L', 'M130L', 'M143L', 'M150T', 'M192L', 'M196L')",['esmc_600m_wt_marginal'],False
 "('M67I', 'M90T', 'M129L', 'M130L', 'M143L', 'M150I', 'M192L', 'M196I')","['esm_msa1b_t12_100M_UR50S_gvpf_colabfold_combined_cov_25_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpf_colabfold_combined_cov_25_1024_single_mask_marginal']",False
 "('M67I', 'M90V', 'M129A', 'M130L', 'M143T', 'M150V', 'M192L', 'M196F')",['statistic_lcb_bandit'],False
 "('M67L', 'M90E', 'M129L', 'M130L', 'M143L', 'M150E', 'M192L', 'M196R')",['gvpf_colabfold_combined_Tranception_Large_no_retrieval_substitutions_avg_score'],True
-"('M67L', 'M90I', 'M129I', 'M130I', 'M143F', 'M150K', 'M192I', 'M196V')",['top_count_across_models_2'],False
 "('M67L', 'M90L', 'M129E', 'M130N', 'M143R', 'M150R', 'M192R', 'M196N')","['gvpf_omg_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpf_omg_cov_50_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score']",True
 "('M67L', 'M90L', 'M129L', 'M130L', 'M143L', 'M150I', 'M192I', 'M196I')","['esm_msa1b_t12_100M_UR50S_gvpf_colabfold_uniref_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpf_colabfold_uniref_single_mask_marginal']",False
 "('M67L', 'M90L', 'M129L', 'M130L', 'M143L', 'M150L', 'M192L', 'M196L')","['esm_msa1b_t12_100M_UR50S_gvpf_uniref_nr_cov_75_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpf_uniref_nr_cov_75_1024_single_mask_marginal', 'glm2_650m_wt_marginal', 'consensus_top_ranked', 'global_consensus_top_ranked', 'all_leucine']",True
@@ -28,5 +25,4 @@ mutant,reason,in_final_model_set
 "('M67L', 'M90S', 'M129L', 'M130L', 'M143L', 'M150L', 'M192L', 'M196L')","['esm_msa1b_t12_100M_UR50S_gvpf_omg_cov_50_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpf_omg_cov_50_1024_single_mask_marginal']",True
 "('M67L', 'M90Y', 'M129R', 'M130R', 'M143Y', 'M150E', 'M192A', 'M196V')",['gvpf_colabfold_combined_Tranception_Large_retrieval_0.6_substitutions_avg_score'],False
 "('M67P', 'M90E', 'M129R', 'M130L', 'M143E', 'M150L', 'M192A', 'M196P')",['gvpf_colabfold_combined_cov_25_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score'],False
-"('M67Q', 'M90K', 'M129A', 'M130R', 'M150P', 'M192E')",['most_representative_and_diverse_to_wt'],False
 "('M67Q', 'M90L', 'M129A', 'M130W', 'M143Y', 'M150E', 'M192L', 'M196Q')",['neg_ddg'],True

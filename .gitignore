@@ -108,3 +108,6 @@ ENV/
 .vscode/
 .idea/
 
+
+# Local code-review notes (not for publication)
+code_review_findings*.md

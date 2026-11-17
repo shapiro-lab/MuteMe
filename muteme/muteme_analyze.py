@@ -341,6 +341,9 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     all_msa_cols = [c for c in models_no_outliers if "msa" in c or "retrieval_0." in c]
     msa_1b_cols = [c for c in all_msa_cols if "esm_msa1b" in c]
     tranception_msa_cols = [c for c in all_msa_cols if ("retrieval" in c) and ("1024" not in c)]
+    print("Note: MSAs whose filename contains '1024' are treated as "
+              "length-trimmed and excluded from the tranception_with_retrieval "
+              "class. Short/trimmed MSAs must include '1024' in their filename to be correctly parsed.")
     LLM_cols = [c for c in models_no_outliers if ("esmc" in c) or ("glm2" in c) or ("progen" in c) or ("no_retrieval" in c) ]
 
     MLM_cols = [c for c in models_no_outliers if ("esmc" in c) or ("glm2" in c) ]
@@ -479,6 +482,10 @@ def muteme_analyze(EXP_DIR, dms_input_path, muteme_obj, models_list=None, final_
     ##### CREATE PLOTS FOR FINAL MODEL SET ######## Uses Global Z-score normalization data, not with additional position normalization
     print("Creating analysis plots for final model set...")
     master_df = pd.read_csv(os.path.join(ANALYSIS_DIR, "global_per_model_zscored_master_df.csv"))[ final_model_set +["mutant", "position", ] ]
+    missing = [c for c in final_model_set if master_df[c].isna().any()]
+    if missing:
+        raise ValueError(f"final_model_set columns contain NaN: {missing}. "
+                         "Fix or drop these models before selection.")
     corr_mat, _=spearmanr(master_df[final_model_set].to_numpy(), axis =0)
     if np.ndim(corr_mat) == 0:
             corr_mat = np.array([[1.0, corr_mat], [corr_mat, 1.0]])

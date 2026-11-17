@@ -2,107 +2,123 @@
 MuteMe
 ======
 
-MuteMe is a Python package for conducting zero-shot prediction of protein mutations using a
-variety of computational models in the protein design space. The models implemented in MuteMe include
-MSA transformers, protein language models, and structure-based methods. Mutation predictions require the user to
-provide a protein sequence, MSA, and/or structural inputs depending on the chosen prediction model.
+MuteMe is a Python package for zero-shot prediction of protein mutation effects using a
+variety of computational models, including MSA transformers, protein language models, and
+structure-based methods. Depending on the chosen prediction model, mutation scoring requires the
+user to provide a protein sequence, a multiple sequence alignment (MSA), and/or a protein structure.
 
-MuteMe is thoroughly validated for the mutation of methionines within proteins to other amino acids. Mutation of methionines internal to a protein
-to other amino acids allows scanning ribosomes to bypass the start codon encoded by these methionines. This in turn frees up
-these scanning ribosomes to initiate translation at downstream start codons. Overall, efficient mutation of internal methionines streamlines
-multi-protein expression from single mRNA transcripts in mammalian cells.
+MuteMe was developed and validated for scoring mutations of internal methionines to other amino
+acids. Mutating internal methionines allows scanning ribosomes to bypass the start codon these
+residues encode, freeing the ribosome to initiate translation at a downstream start codon. This
+enables efficient multi-protein expression from a single mRNA transcript in mammalian cells.
 
-Model predictions in MuteMe are currently 
+Citation
+--------
+This package is described in:
 
-This package is described in the preprint: 
+    <FILL IN: preprint/manuscript citation>
+
+If you use MuteMe, please cite the above and the original publication(s) describing the model(s) you used for zero-shot prediction:
+
+    <FILL IN: Zenodo (or equivalent) DOI, created at or before submission>
+
+System requirements
+--------------------
+* **OS**: developed and tested on Linux (via the Caltech HPC cluster). Not tested on
+  macOS or Windows.
+* **Python**: 3.9 (see ``environments/muteme.yml``). This is the base environment.
+* **Hardware**: the core package (``muteme_env``) requires no GPU and runs on a standard laptop or
+  desktop. Several of the optional scoring models do require a GPU for practical runtimes (see the
+  table below); the ESM-MSA-1b scoring scripts included here run CPU-only.
+* **Job scheduler**: the original implementation used Slurm for parallel job submission on a
+  shared HPC cluster. Slurm is a convenience for scaling up runs, not a requirement — 
+  scoring scripts are also availible in command line implementations. They can be run directly from the command line.
+  See /demo/gvpn/for an example jupyter notebook that uses Slurm for job submission.
 
 Installation
 ------------
-MuteMe can be installed using the following procedures. The original implementation of MuteMe was conducted on the Caltech 
-HPC cluster, allowing for job scheduling and parallel execution of computational tasks using slurm. You will need to install a series
-of environements and dependencies before using the package. 
+**Step 1 — core package (required).** Create the base environment and install MuteMe's own
+orchestration and analysis code. No GPU is required for this step.
 
-muteme_env:
-    description: Environment needed to execute functions in MuteMe.
-    installation: None
-    yaml path: environments/muteme.yml
+.. code-block:: bash
 
-emc_env:
-    description: Environment needed to run ESMC.
-    installation: Refer to the setup guide at https://github.com/Biohub/esm
-    considerations:
-    yaml path: environments/emc.yml
+    conda env create -f environments/muteme.yml
+    conda activate muteme_env
 
-glm2_env:
-    description: Environment needed to run GLM2.
-    installation: pip install torch transformers
-    considerations: None
-    yaml path: environments/glm2.yml
+This is sufficient to construct a ``MuteMe`` object. Each model will need its own per-model environment
+as described in the next section.
 
-progen_env:
-    description: Environment needed to run ProGen.
-    installation: Refer to the setup guide at https://github.com/enijkamp/progen2
-    considerations: None
-    yaml path: environments/progen2.yml
+**Step 2 — per-model environments.** Each  prediction model has its own
+environment and is only needed if you intend to run that specific model. Install only the ones you
+need. We recommend installing the environments as described by the original implementation guides.
 
-tranception_env:
-    description: Environment needed to run Tranception.
-    installation: Refer to the setup guide at https://github.com/OATML-Markslab/Tranception
-    considerations: None
-    yaml path: environments/tranception.yml
+Yaml files for each environment are provided in the ``environments/`` directory. These may be used to recreate the environments exactly as used
+in the original implementation, but may break for some users based on their system configuration.
 
-esmfold_env:
-    description: Environment needed to run ESM MSA 1b.
-    installation: Refer to the setup guide at https://github.com/facebookresearch/ESM
-    considerations: None
-    yaml path: environments/esmfold.yml
+.. list-table::
+   :header-rows: 1
 
-ligandmpnn_env:
-    description: Environment needed to run LigandMPNN.
-    installation: Refer to the setup guide at https://github.com/dauparas/LigandMPNN
-    considerations: None
-    yaml path: environments/ligand_mpnn.yml
+   * - Model
+     - Conda env
+     - GPU required?
+     - Setup
+   * - ESM-MSA-1b
+     - ``esmfold_env``
+     - No (CPU scripts used in this implementation)
+     - See https://github.com/facebookresearch/ESM
+   * - ESMC
+     - ``esmc_env``
+     - No (CPU scripts used in this implementation)
+     - See https://github.com/evolutionaryscale/esm
+   * - GLM2
+     - ``glm2_env``
+     - Yes
+     - ``pip install torch transformers``
+   * - ProGen2
+     - ``progen_env``
+     -  No (CPU scripts used in this implementation)
+     - See https://github.com/enijkamp/progen2
+   * - Tranception
+     - ``tranception_env``
+     - No (CPU scripts used in this implementation)
+     - See https://github.com/OATML-Markslab/Tranception
+   * - LigandMPNN/ProteinMPNN
+     - ``ligandmpnn_env``
+     - No (CPU scripts used in this implementation)
+     - See https://github.com/dauparas/LigandMPNN
+   * - ProteinMPNN-ddG
+     - ``proteinmpnn_ddg``
+     - Yes
+     - See https://github.com/PeptoneLtd/proteinmpnn_ddg
+   * - Rosetta Cartesian ddG
+     - ``rosetta_cml``
+     - No (CPU scripts used in this implementation)
+     - See https://docs.rosettacommons.org/demos/latest/tutorials/install_build/install_build
 
-proteinmpnn_ddg_env:
-    description: Environment needed to run ProteinMPNN-ddg.
-    installation: Refer to the setup guide at https://github.com/PeptoneLtd/proteinmpnn_ddg
-    considerations: None
-    yaml path: environments/proteinmpnn_ddg.yml
 
-rosetta_cml:
-    description: Environment needed to run Rosetta CML.
-    installation: Refer to the setup guide at https://docs.rosettacommons.org/demos/latest/tutorials/install_build/install_build
-    considerations: None
-    yaml path: environments/rosetta_cml.yml
 
-To do: under considerations, provide any special bin notes, scripts that will be used, gpu requirements, etc.
+After you have set up the necessary environments, you should update the config.py file with the paths to these environments and package bins.
+
+**Expected runtime**: Runtimes will depend on the models used, the computational resources available, and the parallelization strategy employed. 
+Longest single-mutant prediction times will typically be dominated by Rosetta cartesian_ddG calculations, which
+can be particularly time-consuming, often exceeding 30 minutes per mutant on a standard CPU machine.
+
+Estimated runtimes for each model are provided for GvpN in the demo notebook.
+
 
 Usage
 -----
-Example usage of the MuteMe workflow can be viewed in experiments/ishaan_rluc_102925/20251029_rluc.ipynb.
-The runtime of the notebook will depend on the resources availible through your job scheduler, the model being used, and the size of the input data.
-Runtimes for a single-mutant prediction using Rosetta Cartesian ddG can exceed 30 minutes.
+For a full example of the end-to-end MuteMe workflow — library design, Slurm-based scoring across
+multiple models, and downstream analysis — see``demo/gvpn/demo_gvpn.ipynb``.
 
-Cleanup
+License
 -------
-* [1 hr] Create a file tree structure of the project so you know where everything is
-* [1 hr] Check for harcoded paths in scripts and update them to use relative paths or environment variables where appropriate.
-* [1 hr] Check that all bins and environments are variables and are not hardcoded.
-* [1 hr] Remove any dead files and/or code.
-* [4 hr] Code review of muteme.py. Stopping and conducting code review on each script called by the workflow.
-* [0.5 hr] Documentation for the class object `MuteMe` in muteme.py.
-* [1 hr] Add installation instructions for muteme_env and update considerations
-* [Stretch] [8 hr] Test cases for all functions in muteme.py. As well as full pipeline tests using rluc
-* [Stretch] [8 hr] Dockerize the installation
-* [Stretch] [8 hr] Support for both slurm and local runtimes
-
-
-* Free software: MIT license
+MuteMe is distributed under the MIT License.
 
 Credits
 -------
-
-This package was created with Cookiecutter_ and the `audreyr/cookiecutter-pypackage`_ project template.
+This package was created with Cookiecutter_ and the `audreyr/cookiecutter-pypackage`_ project
+template.
 
 .. _Cookiecutter: https://github.com/audreyr/cookiecutter
 .. _`audreyr/cookiecutter-pypackage`: https://github.com/audreyr/cookiecutter-pypackage
