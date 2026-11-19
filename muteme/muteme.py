@@ -1304,7 +1304,7 @@ class MuteMe():
         return
     
 
-    def slurm_ligand_mpnn(self, job_name_str, outdir, package_bin, model_type, model_path, input_PDB_path, conda_env=LIGAND_MPNN_ENV, no_batches=10):
+    def slurm_ligand_mpnn(self, job_name_str, outdir,  model_type, model_path, input_PDB_path, package_bin=LIGAND_MPNN_BIN,conda_env=LIGAND_MPNN_ENV, no_batches=10):
         """Submit a LigandMPNN scoring job via Slurm.
 
         Parameters
@@ -1943,7 +1943,7 @@ class MuteMe():
 
         return weights_path, output_path
     
-    def slurm_tranception_scoring(self, job_name_str,  model_checkpoint, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6, conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
+    def slurm_tranception_scoring(self, job_name_str, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6, model_checkpoint=os.path.join(TRANCEPTION_DIR, "Tranception_Large"), conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
         """Submit a Tranception with inference-time retrieval scoring job via Slurm.
 
         Parameters
@@ -2031,7 +2031,7 @@ class MuteMe():
 
         return
     
-    def slurm_tranception_autoregressive_scoring(self, job_name_str,  model_checkpoint, out_dir, conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
+    def slurm_tranception_autoregressive_scoring(self, job_name_str,   out_dir, model_checkpoint=os.path.join(TRANCEPTION_DIR, "Tranception_Large"), conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
         """Submit a Tranception autoregressive (no-retrieval) scoring job via Slurm.
 
         Parameters

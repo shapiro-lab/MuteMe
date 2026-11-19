@@ -111,3 +111,8 @@ ENV/
 
 # Local code-review notes (not for publication)
 code_review_findings*.md
+
+# Pipeline intermediates and model weights (regenerable, large)
+demo/*/intermediates/
+demo/*/outputs/
+model_cache/
