@@ -979,7 +979,7 @@ class MuteMe():
 
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1067,7 +1067,7 @@ class MuteMe():
 
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1141,7 +1141,7 @@ class MuteMe():
         #SBATCH --error={stderr_log} # STDERR
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1243,7 +1243,7 @@ class MuteMe():
 
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1348,7 +1348,7 @@ class MuteMe():
         #SBATCH --error={outdir}/{job_name}_%j.err
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1431,7 +1431,7 @@ class MuteMe():
         #SBATCH --error={outdir}/{job_name}_%j.err
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1519,7 +1519,7 @@ class MuteMe():
 
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1604,7 +1604,7 @@ class MuteMe():
 
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1742,7 +1742,7 @@ class MuteMe():
 
             cd {progen_dir}
                     set -x
-            set -euo pipefail
+            set -eo pipefail
             export PYTHONNOUSERSITE=1
 
             {env_setup_line(conda_env)}
@@ -1833,7 +1833,7 @@ class MuteMe():
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1918,7 +1918,7 @@ class MuteMe():
         #SBATCH --error={output_dir}/{job_name}_%j.err
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -1998,7 +1998,7 @@ class MuteMe():
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -2070,7 +2070,7 @@ class MuteMe():
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
@@ -2216,7 +2216,7 @@ class MuteMe():
 
 
         set -x
-        set -euo pipefail
+        set -eo pipefail
         export PYTHONNOUSERSITE=1
 
         {env_setup_line(conda_env)}
