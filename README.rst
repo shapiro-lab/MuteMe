@@ -81,7 +81,7 @@ in the original implementation, but may break for some users based on their syst
    * - Tranception
      - ``tranception_env``
      - No (CPU scripts used in this implementation)
-     - See https://github.com/OATML-Markslab/Tranception
+     - See https://github.com/OATML-Markslab/Tranception and install the desired model checkpoint
    * - LigandMPNN/ProteinMPNN
      - ``ligandmpnn_env``
      - No (CPU scripts used in this implementation)

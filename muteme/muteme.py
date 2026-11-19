@@ -39,12 +39,58 @@ from config import (
     TRANCEPTION_ENV,
     GLM2_ENV,
     MUTEME_ENV,
-    PROTEIN_MPNN_DDG_ENV
+    PROTEIN_MPNN_DDG_ENV,
+    ENV_SETUP_TEMPLATE,
+    ROSETTA_ENV,
+    SLURM_ACCOUNT,
+    SLURM_MAIL_USER,
+    SLURM_PARTITION_CPU,
+    SLURM_PARTITION_GPU,
+    SLURM_GRES_GPU,
+    SLURM_EXTRA_DIRECTIVES
 )
 AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
 
 
 BASE_DIR = os.path.dirname(__file__)
+
+def env_setup_line(conda_env):
+    """Creates a line for entering the desired conda environment to be 
+    used for executing a slurm script.
+    """
+    return ENV_SETUP_TEMPLATE.format(env=conda_env)
+
+def slurm_directives(gpu=False):
+    """Writes the slurm directives based on the config.py file.
+
+    Returns a list of unindented lines. A config value of None or [] omits
+    its directive rather than emitting an empty one.
+    """
+    out = []
+    if SLURM_ACCOUNT:
+        out.append(f"#SBATCH --account={SLURM_ACCOUNT}")
+    if SLURM_MAIL_USER:
+        out.append(f"#SBATCH --mail-user={SLURM_MAIL_USER}")
+    partition = SLURM_PARTITION_GPU if gpu else SLURM_PARTITION_CPU
+    if partition:
+        out.append(f"#SBATCH --partition={partition}")
+    if gpu and SLURM_GRES_GPU:
+        out.append(f"#SBATCH --gres={SLURM_GRES_GPU}")
+    out += [f"#SBATCH {d}" for d in SLURM_EXTRA_DIRECTIVES]
+    return out
+
+def inject_directives(slurm_script, gpu=False):
+    """Format the slurm directives.
+    """
+    extra = slurm_directives(gpu=gpu)
+    if not extra:
+        return slurm_script
+    lines = slurm_script.splitlines()
+    last = max((i for i, l in enumerate(lines) if l.startswith("#SBATCH")),
+               default=None)
+    if last is None:
+        raise ValueError("no #SBATCH directives found in generated script")
+    return "\n".join(lines[:last + 1] + extra + lines[last + 1:]) + "\n"
 
 ESMC_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esmc', 'esmc.py')
 ESM_MSA_1B_FULL_MASK_PYTHON_SCRIPT = os.path.join(BASE_DIR, 'esm-msa-1b', 'predict_full_mask_cpu.py')
@@ -886,7 +932,7 @@ class MuteMe():
                         resnum = int(resnum) + chain_len
         return file_idx_list, file_paths_list
     
-    def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, input_PDB_path, iterations, mutation_file, frag_nbrs,rosetta_bin=ROSETTA_BIN_PATH,):
+    def slurm_franz_cartddg(self, job_name_str, batch, cart_out_dir, input_PDB_path, iterations, mutation_file, frag_nbrs,rosetta_bin=ROSETTA_BIN_PATH, conda_env=ROSETTA_ENV):
         """Submit a batch of Rosetta cartesian_ddg jobs via Slurm.
 
         Parameters
@@ -907,6 +953,8 @@ class MuteMe():
             Number of fragment neighbors to consider.
         rosetta_bin : str, optional
             Path to the Rosetta binary directory. Defaults to `ROSETTA_BIN_PATH`.
+        conda_env : str, optional
+            Name of the conda environment to activate. Defaults to `ROSETTA_ENV`.
 
         Returns
         -------
@@ -920,18 +968,22 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=4:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=4
-        #SBATCH --mem=6G
+        #SBATCH --mem=8G
 
         #SBATCH --output={cart_out_dir}/{job_name}_%j.out
         #SBATCH --error={cart_out_dir}/{job_name}_%j.err
 
 
-        source activate rosetta_cml  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
 
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         temp_dir=$(mktemp -d)
 
@@ -966,6 +1018,7 @@ class MuteMe():
         fi
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(cart_out_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1003,8 +1056,7 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
-        ## /SBATCH -p general
+        #SBATCH --time=4:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=4
@@ -1014,7 +1066,12 @@ class MuteMe():
         #SBATCH --error={ddg_files_dir}/{job_name}_%j.err
 
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         python {PARSE_CARTDDG_PATH} --ddg_files_dir "{ddg_files_dir}" \\
                                     --wt_aa_seq "{self.seq}" \\
@@ -1025,6 +1082,7 @@ class MuteMe():
         
         """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(ddg_files_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1073,18 +1131,21 @@ class MuteMe():
         # Properly formatted SLURM script
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=8:00:00
         #SBATCH --cpus-per-task=26
         #SBATCH --nodes=1
-        #SBATCH --mem=100G
+        #SBATCH --mem=64G
         #SBATCH -J {job_name}
 
         #SBATCH --output {stdout_log} # STDOUT
         #SBATCH --error={stderr_log} # STDERR
 
         set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
 
-        source activate {conda_env}
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         export CUDA_VISIBLE_DEVICES=""
         python {predict_script} \
@@ -1093,7 +1154,7 @@ class MuteMe():
             --wt_aa_sequence {self.seq} \
             --dms_input_path {self.dms_input_path} \
             """)
-
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
 
         # Ensure script is written with correct newlines
@@ -1171,19 +1232,22 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
-        #SBATCH --partition=gpu
+        #SBATCH --time=8:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
         #SBATCH --mem=50G
-        #SBATCH --gres=gpu:p100:1
 
         #SBATCH --output={run_dir}/{job_name}_%j.out
         #SBATCH --error={run_dir}/{job_name}_%j.err
 
 
-        source activate {conda_env}
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         if [ ! -f {run_dir}proteinmpnn_ddg_1.0.0_base.sif ]; then
             singularity pull {run_dir}proteinmpnn_ddg_1.0.0_base.sif docker://ghcr.io/peptoneltd/proteinmpnn_ddg:1.0.0_base
@@ -1202,6 +1266,7 @@ class MuteMe():
         )
 
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=True)
         slurm_script_path = os.path.join(run_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1273,16 +1338,21 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=8:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
-        #SBATCH --mem=100G
+        #SBATCH --mem=64G
 
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         cd {outdir}
 
@@ -1307,6 +1377,7 @@ class MuteMe():
         # fi
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1350,16 +1421,21 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=8:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
-        #SBATCH --mem=100G
+        #SBATCH --mem=64G
 
         #SBATCH --output={outdir}/{job_name}_%j.out
         #SBATCH --error={outdir}/{job_name}_%j.err
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         cd {outdir}
 
@@ -1385,6 +1461,7 @@ class MuteMe():
         # fi
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1431,7 +1508,7 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=8:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1441,7 +1518,12 @@ class MuteMe():
         #SBATCH --error={outdir}/{job_name}_%j.err
 
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         cd {outdir}
 
@@ -1467,6 +1549,7 @@ class MuteMe():
         # fi
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1510,7 +1593,7 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=8:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
@@ -1520,7 +1603,12 @@ class MuteMe():
         #SBATCH --error={outdir}/{job_name}_%j.err
 
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         cd {outdir}
 
@@ -1545,6 +1633,7 @@ class MuteMe():
         # fi
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(outdir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1652,12 +1741,18 @@ class MuteMe():
             #SBATCH --error={out_dir}/{job_name}_%j.err
 
             cd {progen_dir}
-            source activate {conda_env}  # Load any required modules
+                    set -x
+            set -euo pipefail
+            export PYTHONNOUSERSITE=1
+
+            {env_setup_line(conda_env)}
+            python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
             python3 {progen2_likelihood_py} --model {model} --context "1{context}2" 
 
             """)
             # Write the script to a file
+            slurm_script = inject_directives(slurm_script, gpu=False)
             slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
             with open(slurm_script_path, "w") as script_file:
                 script_file.write(slurm_script)
@@ -1732,12 +1827,17 @@ class MuteMe():
         #SBATCH --time=2:00:00
         #SBATCH --cpus-per-task=24
         #SBATCH --nodes=1
-        #SBATCH --mem=100G
+        #SBATCH --mem=64G
         #SBATCH -J "{job_name}"
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
-        source activate {conda_env}
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         python {ESM_MSA_1B_SINGLE_MASK_PYTHON_SCRIPT} \
             --model-location {model} \
@@ -1762,6 +1862,7 @@ class MuteMe():
             --output-dir {out_dir}
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1810,13 +1911,18 @@ class MuteMe():
         #SBATCH --time=2:00:00
         #SBATCH --cpus-per-task=24
         #SBATCH --nodes=1
-        #SBATCH --mem=100G
+        #SBATCH --mem=64G
         #SBATCH -J {job_name}
 
         #SBATCH --output={output_dir}/{job_name}_%j.out
         #SBATCH --error={output_dir}/{job_name}_%j.err
 
-        source activate {conda_env}
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         python {TRANCEPTION_FORMAT_PYTHON_SCRIPT} \
             --msa_input {msa_input} \
@@ -1827,6 +1933,7 @@ class MuteMe():
             --thresh_focus_cols_frac_gaps {thresh_focus_cols_frac_gaps} \
                       """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1881,16 +1988,21 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=4:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
-        #SBATCH --mem=100G
+        #SBATCH --mem=64G
 
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         python3 {script_score_tranception} \
                         --checkpoint {model_checkpoint} \
@@ -1909,6 +2021,7 @@ class MuteMe():
 
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -1948,16 +2061,20 @@ class MuteMe():
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
-        #SBATCH --time=2-00:00:00
+        #SBATCH --time=2:00:00
         #SBATCH --nodes=1
         #SBATCH --ntasks=1
         #SBATCH --cpus-per-task=16
-        #SBATCH --mem=100G
-
+        #SBATCH --mem=64G
         #SBATCH --output={out_dir}/{job_name}_%j.out
         #SBATCH --error={out_dir}/{job_name}_%j.err
 
-        source activate {conda_env}  # Load any required modules
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
         
         python3 {script_score_tranception} \
                         --checkpoint {model_checkpoint} \
@@ -1968,6 +2085,7 @@ class MuteMe():
 
             """)
         # Write the script to a file
+        slurm_script = inject_directives(slurm_script, gpu=False)
         slurm_script_path = os.path.join(out_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
@@ -2031,6 +2149,9 @@ class MuteMe():
     def slurm_glm2_embeddings(self, job_name, input_path, output_dir, protein_index=0, create_input=True, predict_script=GLM2_EMBEDDINGS_PYTHON_SCRIPT, protein_sequence=None, conda_env=GLM2_ENV):
         """Submit a gLM2 embedding/scoring job via Slurm.
 
+        Requires a GPU. The partition and GPU request come from
+        `SLURM_PARTITION_GPU` and `SLURM_GRES_GPU` in `config.py`.
+
         Parameters
         ----------
         job_name : str
@@ -2090,14 +2211,16 @@ class MuteMe():
         #SBATCH --nodes=1
         #SBATCH --mem=64G
         #SBATCH -J {job_name}
-        #SBATCH --gres=gpu:p100:1
-        #SBATCH --partition=gpu
-
-        #SBATCH --output {stdout_log} # STDOUT
-        #SBATCH --error={stderr_log} # STDERR
+        #SBATCH --output {stdout_log}
+        #SBATCH --error={stderr_log}
 
 
-        source activate {conda_env}
+        set -x
+        set -euo pipefail
+        export PYTHONNOUSERSITE=1
+
+        {env_setup_line(conda_env)}
+        python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
         
         python {predict_script} \
@@ -2108,6 +2231,7 @@ class MuteMe():
             --protein_sequence {protein_sequence}
             """)
 
+        slurm_script = inject_directives(slurm_script, gpu=True)
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
 
         # Ensure script is written with correct newlines
