@@ -12,6 +12,10 @@ acids. Mutating internal methionines allows scanning ribosomes to bypass the sta
 residues encode, freeing the ribosome to initiate translation at a downstream start codon. This
 enables efficient multi-protein expression from a single mRNA transcript in mammalian cells.
 
+.. figure:: docs/muteme_pipeline_overview.png
+   :alt: MuteMe pipeline overview
+   :align: center
+   :width: 100%
 Citation
 --------
 This package is described in:
