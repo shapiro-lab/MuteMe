@@ -14,40 +14,50 @@ import pandas as pd
 
 from Bio import SeqIO
 
+VALID_A3M_CHARS = frozenset("ACDEFGHIKLMNPQRSTVWYBJXZUO-")
 
 def clean_a3m(infile, outfile):
+    """Clean an .a3m alignment for Tranception retrieval scoring.
     """
-    Clean an .a3m alignment for Tranception.
-
-    Lowercase insertion characters are removed and sequences are uppercased.
-    The first record is renamed to ``query/1-N``, where N is the query length.
-    Each sequence must be on a single line.
-
-    Parameters
-    ----------
-    infile : str
-        Path to the input .a3m file.
-    outfile : str
-        Path to write the cleaned alignment in FASTA format.
-    """
+    records = []
     with open(infile) as f_in:
-        lines = f_in.readlines()
-
-    with open(outfile, "w") as f_out:
-        # process the first sequence separately
-        header, seq = lines[0], lines[1]
-        seq = "".join([aa for aa in seq.strip() if not aa.islower()]).upper()
-        f_out.write(f">query/1-{len(seq)}\n")
-        f_out.write(seq + "\n")
-
-        # process the rest as usual
-        for line in lines[2:]:
+        for raw in f_in:
+            line = raw.rstrip()
             if line.startswith(">"):
-                f_out.write(line)
-            else:
-                seq = "".join([aa for aa in line.strip() if not aa.islower()]).upper()
-                f_out.write(seq + "\n")
+                records.append([line, ""])
+            elif records:
+                records[-1][1] += "".join(c for c in line if c in VALID_A3M_CHARS)
+        if not records:
+            raise ValueError(f"No sequences found in {infile}")
 
+        query = records[0][1]
+        width = len(query)
+        if width == 0:
+            raise ValueError(f"Query sequence in {infile} is empty after cleaning")
+
+        seen, dropped, renamed = {}, [], 0
+        with open(outfile, "w") as f_out:
+            f_out.write(f">query/1-{width}\n{query}\n")
+            for header, seq in records[1:]:
+                if len(seq) != width:
+                    dropped.append((header[:70], len(seq)))
+                    continue
+                n = seen.get(header, 0)
+                seen[header] = n + 1
+                if n:                      # process_msa_data keys on the header and
+                    header = f"{header}__dup{n}"   # would merge duplicates into one
+                    renamed += 1                   # oversized sequence
+                f_out.write(f"{header}\n{seq}\n")
+
+        print(f"[muteme] clean_a3m: {os.path.basename(infile)} -> width {width}, "
+            f"{sum(seen.values()) + 1} sequences written")
+        if renamed:
+            print(f"[muteme]   renamed {renamed} duplicate header(s) "
+                "(process_msa_data would otherwise merge them)")
+        if dropped:
+            shown = ", ".join(f"{h} (width {w})" for h, w in dropped[:3])
+            print(f"[muteme]   dropped {len(dropped)} sequence(s) != width {width}: {shown}"
+                f"{' ...' if len(dropped) > 3 else ''}")
 
 def tranception_process_msa(file, weights_path, output_path, theta, thresh_sequence_frac_gaps, thresh_focus_cols_frac_gaps):
     """

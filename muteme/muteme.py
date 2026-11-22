@@ -1872,7 +1872,7 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_format_tranception_msa(self, job_name_str,  msa_input, output_dir, conda_env=TRANCEPTION_ENV, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3):
+    def slurm_format_tranception_msa(self, job_name_str,  msa_input, output_dir, conda_env=TRANCEPTION_ENV, theta=0.2, thresh_sequence_frac_gaps=0.5, thresh_focus_cols_frac_gaps=0.3, execute=True):
         """Submit a job to clean and focus-trim an MSA for Tranception, via Slurm.
 
         Parameters
@@ -1905,6 +1905,7 @@ class MuteMe():
         base_name = os.path.basename(msa_input).replace('.a3m', '')
         weights_path = os.path.join(output_dir, f"{base_name}_weights.npy")
         output_path = os.path.join(output_dir, f"{base_name}_focus_trimmed.a3m")
+        cleaned_msa = os.path.join(output_dir, f"{base_name}_cleaned.a3m")
 
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
@@ -1937,11 +1938,11 @@ class MuteMe():
         slurm_script_path = os.path.join(output_dir, f"{job_name}.sh")
         with open(slurm_script_path, "w") as script_file:
             script_file.write(slurm_script)
+        if execute:
+            # Submit the SLURM job
+            subprocess.run(["sbatch", slurm_script_path])
 
-        # Submit the SLURM job
-        subprocess.run(["sbatch", slurm_script_path])
-
-        return weights_path, output_path
+        return weights_path, cleaned_msa
     
     def slurm_tranception_scoring(self, job_name_str, msa_path, msa_weights_path, msa_start, msa_end, out_dir, retrieval_inference_weight=0.6, model_checkpoint=os.path.join(TRANCEPTION_DIR, "Tranception_Large"), conda_env=TRANCEPTION_ENV, tranception_dir=TRANCEPTION_DIR):
         """Submit a Tranception with inference-time retrieval scoring job via Slurm.
@@ -1984,6 +1985,16 @@ class MuteMe():
         msa_filename = os.path.basename(msa_path)
         msa_weights_dir = os.path.dirname(msa_weights_path)
         msa_weights_filename = os.path.basename(msa_weights_path)
+
+        _expected = msa_end - msa_start + 1
+        with open(msa_path) as _f:
+            _f.readline()                                  # header
+            _width = len(_f.readline().strip())            # MSA query row
+        if _width != _expected:
+            raise ValueError(
+                f"MSA width {_width} != msa_end-msa_start+1 ({_expected}) for {msa_path}."
+                
+            )
         
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
