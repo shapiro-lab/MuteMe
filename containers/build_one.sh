@@ -11,9 +11,9 @@ REPO="$(cd "$HERE/.." && pwd)"
 SRC="$REPO/environments/$YML"
 [ -f "$SRC" ] || { echo "[build_one] no such yml: $SRC" >&2; exit 2; }
 export CONTAINERS_STORAGE_CONF=/dev/null
-GR=/tmp/idev-podman-store
+GR="${MUTEME_PODMAN_STORE:-/tmp/${USER:-$(id -un)}-podman-store}"
 mkdir -p "$GR/storage" "$GR/runroot"
-CTX="$(mktemp -d /tmp/idev-bldctx.XXXXXX)"
+CTX="$(mktemp -d "/tmp/${USER:-$(id -un)}-bldctx.XXXXXX")"
 trap 'rm -rf "$CTX"' EXIT
 # Split the yml on the host: the micromamba base image has no interpreter to do
 # it inside the build, and splitting here keeps the step testable.
