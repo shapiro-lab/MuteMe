@@ -179,7 +179,7 @@ dependencies:
   - openssl=3.5.4=h26f9b46_0
   - overrides=7.7.0=pyhd8ed1ab_1
   - packaging=25.0=pyh29332c3_1
-  - pandas=2.3.0=py39h3b40f6f_0
+  - pandas=2.2.3
   - pandocfilters=1.5.0=pyhd8ed1ab_0
   - parso=0.8.4=pyhd8ed1ab_1
   - pbzip2=1.1.13=h1fcc475_2
@@ -293,6 +293,9 @@ dependencies:
   - zlib-ng=2.2.4=h7955e40_0
   - zstandard=0.23.0=py39h8cd3c5a_2
   - zstd=1.5.7=hb8e6e7a_2
+  - seaborn=0.13.2
+  - gemmi=0.7.1
+  - tqdm=4.67.1
   - pip:
       - --extra-index-url https://download.pytorch.org/whl/cpu
       - aaindex==1.1.2

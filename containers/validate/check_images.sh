@@ -1,10 +1,6 @@
 #!/bin/bash
 # Verify every image can import the model code it exists to run.
-#
-# Routing was validated before the first containerized demo run and all 9 arms
-# did route correctly, but two images had been built with their entire pip
-# section missing, which routing cannot see. The run reached a failing job 90
-# minutes in. This is the gate that was absent.
+
 set -uo pipefail
 HERE="${MUTEME_CONTAINERS:-$(cd "$(dirname "$0")/.." && pwd)}"
 APP="${MUTEME_APPTAINER_BIN:-/central/software9/spack/opt/spack/linux-rhel9-x86_64/gcc-13.2.0/apptainer-1.3.3-i5n6b74r3cbzfwmoulpqrv6ohvn6j2ml/bin/apptainer}"

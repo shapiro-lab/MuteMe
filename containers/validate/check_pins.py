@@ -1,18 +1,11 @@
 """Checks that each image holds exactly the pip versions its yml pins.
+    Reports, per image: pins satisfied, pins at a DIFFERENT version, and pins
+    MISSING entirely. A missing pin is the signature of the swallowed pip failure
+    that shipped two empty images.
 
-The manifest's central claim is that an image is reproducible from
-`Containerfile.yml` plus `environments/<yml>`. That claim is only as good as the
-agreement between the yml and the image actually in use, and five of the eight
-images were built before the pip handling was fixed. This compares the two
-directly instead of trusting the build log.
-
-Reports, per image: pins satisfied, pins at a DIFFERENT version, and pins
-MISSING entirely. A missing pin is the signature of the swallowed pip failure
-that shipped two empty images.
-
-Usage
------
-    python validate/check_pins.py [--images images] [--quiet]
+    Usage
+    -----
+        python validate/check_pins.py [--images images] [--quiet]
 """
 import argparse
 import os

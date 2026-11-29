@@ -1,20 +1,4 @@
 """Refreshes the image digests in manifest.yaml from the .sif files on disk.
-
-The manifest is the file the manuscript cites, so a stale digest in it is worse
-than a missing one. Two of its entries described images that had been rebuilt,
-including one whose recorded 1.70 GB sha256 belonged to a build that was missing
-its entire pip section.
-
-Rewrites only the `sif_size_gb` and `sif_sha256` lines inside each model's
-block, leaving every other line byte for byte as it was, so the file stays
-reviewable as a diff. A model with no .sif on disk is reported and left alone.
-
-Usage
------
-    python update_manifest.py [--manifest manifest.yaml] [--images images] [--check]
-
-`--check` reports what would change and exits non-zero if anything is stale,
-without writing. Intended for a pre-submission check.
 """
 import argparse
 import hashlib

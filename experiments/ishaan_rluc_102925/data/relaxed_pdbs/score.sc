@@ -1,4 +1,0 @@
-SEQUENCE: 
-SCORE: total_score cart_bonded dslf_fa13    fa_atr    fa_dun   fa_elec fa_intra_rep fa_intra_sol_xover4              fa_rep              fa_sol hbond_bb_sc hbond_lr_bb    hbond_sc hbond_sr_bb lk_ball_wtd       omega     p_aa_pp rama_prepro         ref yhh_planarity description 
-SCORE:   -1568.335     216.020     0.000 -2944.424   388.310  -687.338        4.813              79.407             271.950            1548.904     -85.187     -60.789     -75.717    -146.017    -142.742       5.478     -59.808      61.648      56.784         0.373 af3_renilla_luc_0001
-SCORE:   -1568.385     213.158     0.000 -2950.709   389.942  -681.040        4.578              75.947             275.266            1548.772     -79.700     -59.384     -69.967    -143.408    -145.686       3.733     -61.886      54.530      56.784         0.686 chai_P27652_nosubstrate_prediction_0001

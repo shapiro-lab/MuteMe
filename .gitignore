@@ -163,3 +163,14 @@ demo/*.csv*
 docs/review/
 docs/*.md
 muteme_pseudo/
+containers/validate/__pycache__/
+containers/validate/audit_campaign.py
+containers/validate/run_demo_once.sh
+containers/validate/run_demo_containerized.py  
+containers/validate/run_campaign.sh
+containers/validate/compare_runs.py
+containers/validate/check_notebooks.py
+containers/validate/check_job_errors.py
+
+
+experiments/

@@ -1,24 +1,4 @@
 # Build one model environment from its exported yml.
-#   podman build -f Containerfile.yml --build-arg ENV_YML=glm2_env.yml \
-#     --build-arg SMOKE_IMPORT=torch,transformers -t muteme-glm2:1.0 .
-#
-# Driven by build_one.sh, which stages the build context. The context holds
-# conda-env.yml and pip-reqs.txt, already split out of the source yml on the
-# host by split_env_yml.py, so no interpreter is needed in the base image to do
-# it here. See that script for why the two halves are installed separately.
-#
-# Multi-stage. Several pins have no cp313 wheel (biotite 0.41.2, sentencepiece
-# 0.2.0) and must compile from source, which needs a C/C++ toolchain + cmake.
-# That toolchain is confined to the builder stage so it does not ship in the
-# final image.
-#
-# No nvidia/cuda base is needed: torch is pip-installed with its own bundled
-# nvidia-*-cu12 libraries, so GPU access comes from driver passthrough at
-# runtime (apptainer --nv / docker --gpus all).
-#
-# The env is created at a fixed PREFIX (/opt/env), not by name: this avoids
-# micromamba's root-prefix guard and matches the layout conda-pack produces,
-# so yml-built and conda-pack-built images are interchangeable from outside.
 
 FROM docker.io/mambaorg/micromamba:2.10.0-ubuntu24.04 AS builder
 ARG ENV_YML
@@ -27,16 +7,12 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates build-essential cmake pkg-config git \
     && rm -rf /var/lib/apt/lists/*
-# pip's HTTP cache is pure waste in a throwaway build layer, and it is what put
-# the glm2 build over the disk limit (torch + cudnn + the nvidia cu12 wheels).
+
 ENV PIP_NO_CACHE_DIR=1
 
 COPY conda-env.yml /tmp/conda-env.yml
 COPY pip-reqs.txt /tmp/pip-reqs.txt
 
-# One `set -e` script rather than an `&&` chain. A trailing `|| true` on such a
-# chain binds to the whole chain, not to the command in front of it, so the
-# cleanup `find` at the end used to make every failure in this RUN exit 0.
 RUN set -eu; \
     micromamba create -y -p /opt/env -f /tmp/conda-env.yml; \
     if [ -s /tmp/pip-reqs.txt ]; then \
@@ -49,14 +25,7 @@ RUN set -eu; \
     rm -rf /root/.cache; \
     find /opt/env -name '__pycache__' -type d -prune -exec rm -rf {} + 2> /dev/null || :; \
     \
-    # Smoke test, in THIS layer rather than its own. Presence of the model
-    # package is what tells a swallowed pip failure apart from a working build,
-    # and the first containerized demo run lost 90 minutes to two images that
-    # had passed without this gate. It must not be a separate RUN: committing
-    # one copies the whole of /opt/env into a new layer, which for the three
-    # largest envs (glm2, esmc, ligandmpnn -- 3 GB each, plus the nvidia cu12
-    # wheels) ran the node disk out of space at the commit step. Folded in
-    # here it costs nothing, and `set -e` still fails the build.
+   
     /opt/env/bin/python -m pip check \
       || echo "[build] WARNING: pip check reports conflicts" >&2; \
     for mod in $(echo "${SMOKE_IMPORT:-}" | tr ',' ' '); do \
@@ -75,4 +44,4 @@ LABEL org.opencontainers.image.source="MuteMe environments/${ENV_YML}"
 ENV PATH=/opt/env/bin:$PATH \
     PYTHONNOUSERSITE=1 \
     MPLBACKEND=Agg
-# HF_HOME is supplied at runtime (--env HF_HOME=...) so the cache stays bind-mounted.
+

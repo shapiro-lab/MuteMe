@@ -2,22 +2,6 @@
 #
 # Every hash below was computed on this filesystem, not transcribed from a README.
 # Regenerate with:  make manifest   (Phase 1)
-#
-# image.digest fields are filled in as each image is built and pushed; "TBD" means
-# the image has not been built yet. Cite image digests, not tags, in the manuscript.
-#
-# sif_size_gb is GiB (what du -h prints), not GB. The file held a mix of both
-# before update_manifest.py normalized it.
-#
-# Refresh the sif digests with:  python containers/update_manifest.py
-# Verify without writing (non-zero exit if stale):  ... --check
-#
-# All eight images were rebuilt from the current Containerfile.yml in one pass on
-# 2026-11-23 (containers/validate/rebuild_all.sh), so built_from names one file
-# for every row. The pass verified itself: validate/check_images.sh passes all 26
-# import checks, and validate/check_pins.py finds all 298 `==` pins across the
-# seven ymls with pip sections installed at exactly the pinned version
-# (rosetta_cml.yml has none).
 
 manifest_version: 1
 generated: 2026-11-22

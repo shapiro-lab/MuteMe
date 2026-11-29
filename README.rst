@@ -52,12 +52,19 @@ orchestration and analysis code. No GPU is required for this step.
 This is sufficient to construct a ``MuteMe`` object. Each model will need its own per-model environment
 as described in the next section.
 
-**Step 2 — per-model environments.** Each  prediction model has its own
-environment and is only needed if you intend to run that specific model. Install only the ones you
-need. We recommend installing the environments as described by the original implementation guides.
+**Step 2 — per-model environments.** Each prediction model has its own environment and is
+needed only if you intend to run that model. MuteMe runs every model inside a
+container by default (``USE_CONTAINERS = 1`` in ``muteme/config.py``), so building
+the images is the recommended path: see
+`the container guide <containers/CONTAINERS_README.md>`_.
 
-Yaml files for each environment are provided in the ``environments/`` directory. These may be used to recreate the environments exactly as used
-in the original implementation, but may break for some users based on their system configuration.
+To use conda environments instead, set ``USE_CONTAINERS = 0`` and install only the
+ones you need, as described by the original implementation guides.
+
+Yaml files for each environment are provided in the ``environments/`` directory.
+These are also the source the container images are built from. They may be used to
+recreate the environments exactly as used in the original implementation, but may
+break for some users based on their system configuration.
 
 .. list-table::
    :header-rows: 1
@@ -101,7 +108,7 @@ in the original implementation, but may break for some users based on their syst
 
 
 
-After you have set up the necessary environments, you should update the config.py file with the paths to these environments and package bins.
+Regardless of whether you use containers or conda environments, you should update the **config.py** file accordingly.
 
 **Expected runtime**: Runtimes will depend on the models used, the computational resources available, and the parallelization strategy employed. 
 Longest single-mutant prediction times will typically be dominated by Rosetta cartesian_ddG calculations, which

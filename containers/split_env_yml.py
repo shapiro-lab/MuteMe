@@ -1,11 +1,5 @@
 """Splits a conda env yml into its conda half and its pip requirements.
 
-micromamba runs a yml's pip section as a subprocess and does not propagate a
-pip failure into its own exit status, so a build whose entire pip section died
-still exits 0 and ships an image holding every conda package and no pip package
-at all. Splitting the file lets the pip install run as its own build step,
-where a failure is fatal.
-
 Usage
 -----
     python split_env_yml.py env.yml conda-env.yml pip-reqs.txt

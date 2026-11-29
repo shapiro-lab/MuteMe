@@ -33,7 +33,7 @@ from config import (
     LIGAND_MPNN_BIN,
     PROGEN_DIR_PATH,
     PROGEN_ENV,
-    EMC_ENV,
+    ESMC_ENV,
     ESMFOLD_ENV,
     TRANCEPTION_DIR,
     TRANCEPTION_ENV,
@@ -63,7 +63,8 @@ BASE_DIR = os.path.dirname(__file__)
 
 def env_setup_line(conda_env):
     """Creates the lines for entering the desired execution environment to be
-    used for executing a slurm script.
+    used for executing a slurm script. This particular function was written by Claude
+    and reviewed by Ishaan Dev.
 
     In the default conda mode this is the original `conda activate` line. In
     container mode it is a shell function named `python` that execs the
@@ -81,35 +82,6 @@ def env_setup_line(conda_env):
     str
         Shell lines to insert into the generated slurm script.
 
-    Notes
-    -----
-    Container mode is opt-in via `MUTEME_USE_CONTAINERS=1`; with it unset the
-    returned line is byte-identical to the pre-container behaviour, so an
-    existing conda setup is unaffected.
-
-    A shell function shadows a `PATH` lookup, so defining `python` and
-    `python3` here covers all of the python based arms without touching a call
-    site, a submitter signature, or a notebook cell. Both names are needed:
-    most submitters emit `python`, but ProGen2 and both Tranception scoring
-    submitters emit `python3`. The only non-python executables in any
-    generated script are the Rosetta binary, which is an absolute host path
-    that is bound in, and the ProteinMPNN-ddG `singularity` calls, since that
-    arm ships its own upstream container and invokes its interpreter by
-    absolute path inside it.
-
-    Bind mounts are identity mappings, so an absolute path is valid both
-    inside and outside the image and no path in this module needs rewriting.
-
-    If container mode is on but the image for this env is absent, this falls
-    back to conda and warns on stderr, so a partial image set degrades rather
-    than failing the run.
-
-    The return value must stay a SINGLE line. The submitters interpolate it into
-    an indented f-string and then run textwrap.dedent over the result. Only the
-    first line of a multi line return receives that indent, which drops the
-    common prefix to zero, so dedent removes nothing and every `#SBATCH` stays
-    indented -- and sbatch silently ignores an indented directive. Statements
-    here are therefore joined with `;` and never with a newline.
     """
     if not USE_CONTAINERS:
         return ENV_SETUP_TEMPLATE.format(env=conda_env)
@@ -139,7 +111,8 @@ def env_setup_line(conda_env):
             f'echo "[muteme] container: {image_name}"')
 
 def slurm_directives(gpu=False):
-    """Writes the slurm directives based on the config.py file.
+    """Writes the slurm directives based on the config.py file. This particular function was
+    written by Claude and reviewed by Ishaan Dev.
 
     Returns a list of unindented lines. A config value of None or [] omits
     its directive rather than emitting an empty one.
@@ -158,7 +131,8 @@ def slurm_directives(gpu=False):
     return out
 
 def inject_directives(slurm_script, gpu=False):
-    """Format the slurm directives.
+    """Format the slurm directives. This particular function was written by
+    Claude and reviewed by Ishaan Dev.
     """
     extra = slurm_directives(gpu=gpu)
     if not extra:
@@ -1170,7 +1144,7 @@ class MuteMe():
 
         return slurm_script_path
     
-    def slurm_esmc(self, job_name, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT,conda_env=EMC_ENV):
+    def slurm_esmc(self, job_name, output_dir, model="esmc_600m", predict_script=ESMC_PYTHON_SCRIPT,conda_env=ESMC_ENV):
         """Submit an ESM-C scoring job via Slurm.
 
         Computes wt-marginal, single-mask-marginal, and full-mask-marginal

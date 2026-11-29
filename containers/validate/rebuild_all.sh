@@ -1,19 +1,5 @@
 #!/bin/bash
 # Rebuild every image from the current Containerfile.yml, then verify.
-#
-# Two reasons to do this in one pass. It removes the mixed provenance in
-# manifest.yaml -- five images were built by the previous Containerfile, which
-# let micromamba run the pip section and swallow its failures. And it is the
-# "do fresh env and container builds work" test, run against the env files as
-# they now stand rather than against a cache.
-#
-# The five images built by the old file go first, so a problem with them shows
-# up early rather than two hours in.
-#
-# Nothing destructive happens on failure: build_one.sh gates on the smoke
-# imports inside the builder stage, this script converts only an image that
-# actually exists, and to_sif.sh writes a .partial and moves it into place only
-# on success. A failed image therefore leaves its current, validated .sif alone.
 set -uo pipefail
 HERE="${MUTEME_CONTAINERS:-$(cd "$(dirname "$0")/.." && pwd)}"
 PY=/resnick/groups/shapirolab/idev/installs/miniconda3/envs/muteme_env/bin/python
@@ -42,11 +28,7 @@ fi
 
 echo "######## REBUILD ALL started $(date) ########"
 
-# Clear the store of every muteme image before starting. The .sif in images/ is
-# the deliverable; the podman copy is a build intermediate and nothing reads it
-# after to_sif.sh. Leaving them accumulates fast -- five converted images were
-# holding 17.9 GB of a 70 GB node disk, which is what ran the three largest
-# builds out of space at the commit step on the pass before this guard existed.
+
 echo "---- clearing the podman store ----"
 "${PODMAN[@]}" images --format '{{.Repository}}:{{.Tag}}' 2> /dev/null \
   | grep '^localhost/muteme-' \
@@ -81,8 +63,7 @@ for target in "${TARGETS[@]}"; do
         sha=$(tail -1 "logs/all_to_sif_${name}.log" | awk '{print $1}')
         echo "$name OK $sha" >> "$RESULT"
         echo "  sif ok $(du -h "images/muteme-${name}_1.0.sif" | cut -f1)  ${sha:0:16}..."
-        # The .sif exists now, so the store copy is dead weight. Dropping it here
-        # is what keeps the disk flat across a full eight image pass.
+        
         "${PODMAN[@]}" rmi -f "localhost/muteme-$name:1.0" > /dev/null 2>&1 || true
     else
         echo "$name SIF-FAIL" >> "$RESULT"
