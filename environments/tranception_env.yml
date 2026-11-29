@@ -126,6 +126,10 @@ dependencies:
     - huggingface-hub==0.29.3
     - idna==3.10
     - importlib-resources==6.4.5
+    # jaxlib 0.4.13 ships a cp38 wheel only on Google's jax index, not on PyPI,
+    # where a plain pin resolves to nothing. jax is not imported anywhere in the
+    # Tranception repo, but it is in the env this model was run in, so it is kept.
+    - -f https://storage.googleapis.com/jax-releases/jax_releases.html
     - jax==0.3.0
     - jaxlib==0.4.13
     - kiwisolver==1.4.7

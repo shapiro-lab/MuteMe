@@ -7,6 +7,11 @@ import numpy as np
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ))
 sys.path.append(BASE_DIR)
 
+# Imported for its side effect: config sets HF_HOME to MODEL_CACHE. It has to
+# come before the esm import, since huggingface_hub reads HF_HOME at import
+# time. Without it ESM-C resolves out of the user's home cache instead.
+from config import MODEL_CACHE
+
 from esm.models.esmc import ESMC
 from esm.sdk.api import ESMProtein, LogitsConfig
 from Bio import SearchIO

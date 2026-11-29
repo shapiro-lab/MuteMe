@@ -47,7 +47,14 @@ from config import (
     SLURM_PARTITION_CPU,
     SLURM_PARTITION_GPU,
     SLURM_GRES_GPU,
-    SLURM_EXTRA_DIRECTIVES
+    SLURM_EXTRA_DIRECTIVES,
+    USE_CONTAINERS,
+    CONTAINER_DIR,
+    CONTAINER_BIND_PATHS,
+    CONTAINER_IMAGES,
+    APPTAINER_BIN,
+    PROTEINMPNN_DDG_SIF,
+    PROTEINMPNN_DDG_DIGEST,
 )
 AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 'F', 'P', 'S', 'T', 'W', 'Y', 'V']
 
@@ -55,10 +62,81 @@ AMINO_ACIDS = ['A', 'R', 'N', 'D', 'C', 'E', 'Q', 'G', 'H', 'I', 'L', 'K', 'M', 
 BASE_DIR = os.path.dirname(__file__)
 
 def env_setup_line(conda_env):
-    """Creates a line for entering the desired conda environment to be 
+    """Creates the lines for entering the desired execution environment to be
     used for executing a slurm script.
+
+    In the default conda mode this is the original `conda activate` line. In
+    container mode it is a shell function named `python` that execs the
+    model's apptainer image, which routes the job into a container without
+    any change to the calling submitter.
+
+    Parameters
+    ----------
+    conda_env : str
+        Path to the conda environment for this arm. Also the key into
+        `CONTAINER_IMAGES` when containers are enabled.
+
+    Returns
+    -------
+    str
+        Shell lines to insert into the generated slurm script.
+
+    Notes
+    -----
+    Container mode is opt-in via `MUTEME_USE_CONTAINERS=1`; with it unset the
+    returned line is byte-identical to the pre-container behaviour, so an
+    existing conda setup is unaffected.
+
+    A shell function shadows a `PATH` lookup, so defining `python` and
+    `python3` here covers all of the python based arms without touching a call
+    site, a submitter signature, or a notebook cell. Both names are needed:
+    most submitters emit `python`, but ProGen2 and both Tranception scoring
+    submitters emit `python3`. The only non-python executables in any
+    generated script are the Rosetta binary, which is an absolute host path
+    that is bound in, and the ProteinMPNN-ddG `singularity` calls, since that
+    arm ships its own upstream container and invokes its interpreter by
+    absolute path inside it.
+
+    Bind mounts are identity mappings, so an absolute path is valid both
+    inside and outside the image and no path in this module needs rewriting.
+
+    If container mode is on but the image for this env is absent, this falls
+    back to conda and warns on stderr, so a partial image set degrades rather
+    than failing the run.
+
+    The return value must stay a SINGLE line. The submitters interpolate it into
+    an indented f-string and then run textwrap.dedent over the result. Only the
+    first line of a multi line return receives that indent, which drops the
+    common prefix to zero, so dedent removes nothing and every `#SBATCH` stays
+    indented -- and sbatch silently ignores an indented directive. Statements
+    here are therefore joined with `;` and never with a newline.
     """
-    return ENV_SETUP_TEMPLATE.format(env=conda_env)
+    if not USE_CONTAINERS:
+        return ENV_SETUP_TEMPLATE.format(env=conda_env)
+
+    entry = CONTAINER_IMAGES.get(conda_env)
+    if entry is None:
+        return ENV_SETUP_TEMPLATE.format(env=conda_env) # arm has no image, use conda
+
+    image_name, needs_gpu = entry
+    image = os.path.join(CONTAINER_DIR, image_name)
+
+    if not os.path.exists(image):
+        return (f'echo "[muteme] WARNING: {image} missing, falling back to conda" >&2; '
+                + ENV_SETUP_TEMPLATE.format(env=conda_env))
+
+    # Identity binds, so paths are unchanged inside the image
+    binds = " ".join(f"--bind {path}" for path in CONTAINER_BIND_PATHS if os.path.isdir(path))
+    nv = " --nv" if needs_gpu else "" # driver passthrough, torch wheels carry their own cuda libs
+
+    # Both names are shadowed. Most arms call `python`, but ProGen2 and both
+    # Tranception scoring submitters call `python3`, and a function defined for
+    # one name does not cover the other.
+    exec_line = f"{APPTAINER_BIN} exec{nv} {binds} {image}"
+
+    return (f'python() {{ {exec_line} python "$@"; }}; '
+            f'python3() {{ {exec_line} python "$@"; }}; '
+            f'echo "[muteme] container: {image_name}"')
 
 def slurm_directives(gpu=False):
     """Writes the slurm directives based on the config.py file.
@@ -1229,6 +1307,18 @@ class MuteMe():
 
         job_name=f"protein_mpnn_ddg_{job_name_str}"
 
+        # The image lives in CONTAINER_DIR and is shared by every run. It used to
+        # be pulled into run_dir on each run, and a missing path separator put it
+        # beside that directory rather than inside it, so each target re-pulled a
+        # 4.38 GB image. Pulled by digest, since the 1.0.0_base tag is mutable.
+        ddg_image = os.path.join(CONTAINER_DIR, PROTEINMPNN_DDG_SIF)
+        os.makedirs(CONTAINER_DIR, exist_ok=True)
+
+        # In container mode take apptainer from the module path, so this arm does
+        # not depend on the singularity pinned in the proteinmpnn_ddg conda env
+        # (that yml no longer solves -- see docs/phase_0.md section 3.5).
+        container_cmd = APPTAINER_BIN if USE_CONTAINERS else "singularity"
+
         slurm_script = textwrap.dedent(f"""\
         #!/bin/bash
         #SBATCH --job-name={job_name}
@@ -1249,14 +1339,14 @@ class MuteMe():
         {env_setup_line(conda_env)}
         python -c "import sys; print('[muteme] interpreter:', sys.executable, sys.version.split()[0])"
 
-        if [ ! -f {run_dir}proteinmpnn_ddg_1.0.0_base.sif ]; then
-            singularity pull {run_dir}proteinmpnn_ddg_1.0.0_base.sif docker://ghcr.io/peptoneltd/proteinmpnn_ddg:1.0.0_base
+        if [ ! -f {ddg_image} ]; then
+            {container_cmd} pull {ddg_image} docker://ghcr.io/peptoneltd/proteinmpnn_ddg@{PROTEINMPNN_DDG_DIGEST}
         fi
 
         export MPLBACKEND=Agg  # Set Matplotlib to use a non-interactive backend
 
         # Run the command
-        singularity exec --nv --bind {run_dir}:/workspace/input {run_dir}proteinmpnn_ddg_1.0.0_base.sif /opt/conda/bin/python3 /app/proteinmpnn_ddg/predict.py \\
+        {container_cmd} exec --nv --bind {run_dir}:/workspace/input {ddg_image} /opt/conda/bin/python3 /app/proteinmpnn_ddg/predict.py \\
             --pdb_path /workspace/input/{os.path.basename(input_PDB_path)} \\
             --chains A \\
             --outpath /workspace/input/{output_basename} \\

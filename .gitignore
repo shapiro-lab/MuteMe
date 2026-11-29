@@ -116,3 +116,50 @@ code_review_findings*.md
 demo/*/intermediates/
 demo/*/outputs/
 model_cache/
+
+# Local working copies of experiment directories. These are NOT part of the
+# record: experiments/ already has ~1200 small files tracked, and these two are
+# 23 GB and 7.1 GB of local copies holding 31 files over GitHub's 100 MB limit.
+# The remote is public, so `git add -A` without this would attempt to publish
+# them and the push would fail only after the commit already existed.
+experiments/*_copy/
+
+# Container build products. A full image set is ~40 GB and is reproducible from
+# Containerfile.yml + environments/*.yml; identity is pinned by the sha256 in
+# containers/manifest.yaml.
+containers/images/
+containers/tmp/
+# Archived previous runs. validate/run_demo_once.sh names these from RUN_LABEL,
+# so the pattern has to be a glob rather than one directory.
+containers/validate/*_outputs/
+
+# The demo copy under containers/ runs the same pipeline, so it grows the same
+# regenerable outputs. A leading-slash pattern like `demo/*/intermediates/` is
+# anchored to the directory holding this file and does not reach this copy,
+# which is how a 342 MB glm2_embedding_full.pt stayed stageable.
+containers/demo/*/intermediates/
+containers/demo/*/analysis/
+containers/demo/*/outputs/
+
+# Scaffolding and archived run outputs moved aside during cleanup. See
+# toberm/README.md; safe to delete.
+toberm/
+
+# The validation run directory is a byte-identical copy of demo/gvpn, kept
+# separate only so a validation run does not clobber the committed demo
+# outputs. validate/run_demo_once.sh recreates it from demo/<target>/ if it is
+# absent, so there is no reason to track 12 MB of duplicated MSAs and PDBs.
+containers/demo/
+# Notebooks written by the run harness, outputs embedded.
+*_executed.ipynb
+
+containers/logs/
+
+demo/*/analysis/plots/
+demo/rluc/compare_to_previous/
+demo/consolidate_full_mutant_predictions.ipynb
+demo/*.csv*
+
+docs/review/
+docs/*.md
+muteme_pseudo/

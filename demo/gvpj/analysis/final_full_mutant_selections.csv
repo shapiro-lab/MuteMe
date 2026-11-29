@@ -1,0 +1,12 @@
+mutant,reason,in_final_model_set
+"('M68I', 'M162A')",['esm_msa1b_t12_100M_UR50S_gvpj_colabfold_combined_cov_25_1024_full_mask_marginal'],False
+"('M68I', 'M162I')","['esm_msa1b_t12_100M_UR50S_gvpj_colabfold_uniref_cov_25_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpj_colabfold_uniref_cov_25_1024_single_mask_marginal', 'gvpj_colabfold_mgnify_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_colabfold_mgnify_cov_25_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score']",False
+"('M68I', 'M162L')",['esm_msa1b_t12_100M_UR50S_gvpj_colabfold_combined_cov_25_1024_single_mask_marginal'],False
+"('M68I', 'M162V')","['esm_msa1b_t12_100M_UR50S_gvpj_omg_cov_25_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpj_omg_cov_25_1024_single_mask_marginal', 'esmc_600m_single_mask_marginal', 'esmc_600m_wt_marginal', 'gvpj_colabfold_combined_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_colabfold_uniref_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_omg_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_uniref_nr_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_colabfold_combined_cov_25_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_colabfold_uniref_cov_25_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_omg_cov_25_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_uniref_nr_cov_75_1024_Tranception_Large_retrieval_0.6_substitutions_avg_score', 'gvpj_uniref_nr_cov_75_1024_Tranception_Large_no_retrieval_substitutions_avg_score', 'statistic_lcb_bandit']",True
+"('M68L', 'M162D')",['statistic_ucb_bandit'],False
+"('M68L', 'M162F')",['protein_mpnn_logit_difference_ddg'],True
+"('M68L', 'M162I')","['esm_msa1b_t12_100M_UR50S_gvpj_colabfold_mgnify_cov_25_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpj_colabfold_mgnify_cov_25_1024_single_mask_marginal']",False
+"('M68L', 'M162L')","['esm_msa1b_t12_100M_UR50S_gvpj_uniref_nr_cov_75_1024_full_mask_marginal', 'esm_msa1b_t12_100M_UR50S_gvpj_uniref_nr_cov_75_1024_single_mask_marginal', 'protein_mpnn_monomer_fold_gvpj_1mer_model_1_0001_marginal', 'consensus_top_ranked', 'all_leucine']",True
+"('M68L', 'M162N')",['neg_ddg'],True
+"('M68L', 'M162T')","['ligand_mpnn_fold_gvpj_1mer_model_1_0001_marginal', 'protein_mpnn_logit_difference']",False
+"('M68L', 'M162V')","['glm2_650m_wt_marginal', 'progen2_ll_mean_wt_marginal', 'global_consensus_top_ranked', 'statistic_mean', 'statistic_ucb_ci', 'statistic_lcb_ci']",True

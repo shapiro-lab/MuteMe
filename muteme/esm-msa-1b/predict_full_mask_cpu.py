@@ -3,6 +3,14 @@
 import argparse
 import pathlib
 import string
+import os
+import sys
+
+# Imported for its side effect: config sets TORCH_HOME to MODEL_CACHE, which
+# is where pretrained.load_model_and_alphabet looks for the checkpoint. Must
+# precede the esm import.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from config import MODEL_CACHE
 
 import torch
 
