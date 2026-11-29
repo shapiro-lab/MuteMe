@@ -56,7 +56,8 @@ as described in the next section.
 needed only if you intend to run that model. MuteMe runs every model inside a
 container by default (``USE_CONTAINERS = 1`` in ``muteme/config.py``), so building
 the images is the recommended path: see
-`the container guide <containers/CONTAINERS_README.md>`_.
+`the container guide <containers/CONTAINERS_README.md>`_. Remember to install the required package directories
+for Tranception, Progen2, LigandMPNN, and Rosetta and provide the paths in the **config.py** file.
 
 To use conda environments instead, set ``USE_CONTAINERS = 0`` and install only the
 ones you need, as described by the original implementation guides.
@@ -108,7 +109,8 @@ break for some users based on their system configuration.
 
 
 
-Regardless of whether you use containers or conda environments, you should update the **config.py** file accordingly.
+Regardless of whether you use containers or conda environments, you should update the **config.py** file accordingly. You will need to install
+the package directories for Tranception, Progen2, LigandMPNN, and Rosetta and provide the paths in the **config.py** file.
 
 **Expected runtime**: Runtimes will depend on the models used, the computational resources available, and the parallelization strategy employed. 
 Longest single-mutant prediction times will typically be dominated by Rosetta cartesian_ddG calculations, which

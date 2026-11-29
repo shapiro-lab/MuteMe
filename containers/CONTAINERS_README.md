@@ -5,7 +5,7 @@ Claude Code and reviewed by the authors.
 ## 0. Constructing images
 
 The images package the **Python environments**. They do not contain the model
-code or the weights, which are third-party and must be obtained separately:|
+code or the weights, which are third-party and must be obtained separately:
 
 `containers/manifest.yaml` records the checkpoint hashes each run used.
 
@@ -18,8 +18,10 @@ git clone https://github.com/shapiro-lab/MuteMe.git
 cd MuteMe
 git checkout feature-muteme-submission
 conda env create -f environments/muteme.yml # needed to establish a kernel for the jupyter notebook demo
-# additional installations to the muteme environment may be needed depending on what 
 ```
+
+Remember to install the required package directories
+for Tranception, Progen2, LigandMPNN, and Rosetta and provide the paths in the **config.py** file.
 
 ## 2. Build the eight images
 
