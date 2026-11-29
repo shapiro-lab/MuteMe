@@ -33,7 +33,7 @@ System requirements
 * **Python**: 3.9 (see ``environments/muteme.yml``). This is the base environment.
 * **Hardware**: the core package (``muteme_env``) requires no GPU and runs on a standard laptop or
   desktop. Several of the optional scoring models do require a GPU for practical runtimes (see the
-  table below); the ESM-MSA-1b scoring scripts included here run CPU-only.
+  table below).
 * **Job scheduler**: the original implementation used Slurm for parallel job submission on a
   shared HPC cluster. Slurm is a convenience for scaling up runs, not a requirement — 
   scoring scripts are also availible in command line implementations. They can be run directly from the command line.
@@ -52,7 +52,7 @@ orchestration and analysis code. No GPU is required for this step.
 This is sufficient to construct a ``MuteMe`` object. Each model will need its own per-model environment
 as described in the next section.
 
-**Step 2 — per-model environments.** Each prediction model has its own environment and is
+**Step 2 — per-model environment setup.** Each prediction model has its own environment and is
 needed only if you intend to run that model. MuteMe runs every model inside a
 container by default (``USE_CONTAINERS = 1`` in ``muteme/config.py``), so building
 the images is the recommended path: see
@@ -110,7 +110,8 @@ break for some users based on their system configuration.
 
 
 Regardless of whether you use containers or conda environments, you should update the **config.py** file accordingly. You will need to install
-the package directories for Tranception, Progen2, LigandMPNN, and Rosetta and provide the paths in the **config.py** file.
+the package directories for Tranception, Progen2, LigandMPNN, and Rosetta and provide the paths in the **config.py** file. These packages contain scoring
+scripts and protocols adapted by MuteMe for scoring and analysis.
 
 **Expected runtime**: Runtimes will depend on the models used, the computational resources available, and the parallelization strategy employed. 
 Longest single-mutant prediction times will typically be dominated by Rosetta cartesian_ddG calculations, which
