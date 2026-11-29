@@ -2,9 +2,9 @@
 # Rebuild every image from the current Containerfile.yml, then verify.
 set -uo pipefail
 HERE="${MUTEME_CONTAINERS:-$(cd "$(dirname "$0")/.." && pwd)}"
-PY=/resnick/groups/shapirolab/idev/installs/miniconda3/envs/muteme_env/bin/python
+PY="${PYTHON:-python3}"
 export CONTAINERS_STORAGE_CONF=/dev/null
-GR=/tmp/idev-podman-store
+GR="${MUTEME_PODMAN_STORE:-/tmp/${USER:-$(id -un)}-podman-store}"
 PODMAN=(podman --root "$GR/storage" --runroot "$GR/runroot"
         --cgroup-manager=cgroupfs --events-backend=file)
 cd "$HERE"

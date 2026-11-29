@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "muteme"
 version = "0.1.0"
-description = "Python Boilerplate contains all the boilerplate you need to create a Python package."
+description = ""
 readme = "README.rst"
 authors = [
-  {name = "shapiro_lab", email = "ishaanjdev@gmail.com"}
+ 
 ]
 maintainers = [
-  {name = "shapiro_lab", email = "ishaanjdev@gmail.com"}
+ 
 ]
 
 license = {text = "MIT license"}
@@ -26,9 +26,9 @@ dev = [
 
 [project.urls]
 
-bugs = "https://github.com/ishaanjdev/muteme/issues"
-changelog = "https://github.com/ishaanjdev/muteme/blob/master/changelog.md"
-homepage = "https://github.com/ishaanjdev/muteme"
+bugs = "https://github.com/shapiro-lab/MuteMe/issues"
+changelog = "https://github.com/shapiro-lab/MuteMe/blob/master/changelog.md"
+homepage = "https://github.com/shapiro-lab/MuteMe"
 
 
 

@@ -3,6 +3,7 @@
 Please update the paths and environment variables below to match your setup."""
 
 import os
+import shutil
 
 # Set to 1 to use containerized execution, 0 to use conda environments.
 USE_CONTAINERS = 1
@@ -77,12 +78,18 @@ CONTAINER_DIR = os.environ.get(
     os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "containers", "images"),
 )
 
-# apptainer/singularity executable.
-# Set MUTEME_APPTAINER_BIN to override.
-APPTAINER_BIN = os.environ.get(
-    "MUTEME_APPTAINER_BIN",
-    "/central/software9/spack/opt/spack/linux-rhel9-x86_64/gcc-13.2.0/"
-    "apptainer-1.3.3-i5n6b74r3cbzfwmoulpqrv6ohvn6j2ml/bin/apptainer",
+# apptainer/singularity executable. Resolved in this order:
+#   1. MUTEME_APPTAINER_BIN, if set
+#   2. whatever is on PATH -- `module load apptainer` first, if your site needs it
+#   3. the Caltech HPC path, so this cluster works with no configuration
+# Every generated job script bakes this value in, so set it here (or load the
+# module before importing muteme) rather than exporting it in one shell.
+APPTAINER_BIN = (
+    os.environ.get("MUTEME_APPTAINER_BIN")
+    or shutil.which("apptainer")
+    or shutil.which("singularity")
+    or "/central/software9/spack/opt/spack/linux-rhel9-x86_64/gcc-13.2.0/"
+       "apptainer-1.3.3-i5n6b74r3cbzfwmoulpqrv6ohvn6j2ml/bin/apptainer"
 )
 
 # Identity bind mounts: the same absolute path inside and outside the image.
