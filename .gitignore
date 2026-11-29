@@ -174,3 +174,5 @@ containers/validate/check_job_errors.py
 
 
 experiments/
+
+.github
