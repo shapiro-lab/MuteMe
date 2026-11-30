@@ -303,3 +303,6 @@ dependencies:
       - torch==2.8.0+cpu
       - torchaudio==2.8.0+cpu
       - torchvision==0.23.0+cpu
+      - dill==0.4.1
+      - ipywidgets==8.1.9
+      - pyarrow==21.0.0

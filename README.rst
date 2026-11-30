@@ -52,7 +52,69 @@ orchestration and analysis code. No GPU is required for this step.
 This is sufficient to construct a ``MuteMe`` object. Each model will need its own per-model environment
 as described in the next section.
 
-**Step 2 — per-model environment setup.** Each prediction model has its own environment and is
+**Step 2 - install selected packages and model checkpoints **
+The following repositories should be cloned. The packages contain scripts that are used by MuteMe.
+Model checkpoints may need to be downloaded for some of these packages.
+.. code-block:: bash
+    git clone https://github.com/OATML-Markslab/Tranception.git
+
+.. code-block:: bash
+    # rertrieve the model checkpoint
+    curl -o Tranception_Large_checkpoint.zip https://marks.hms.harvard.edu/tranception/Tranception_Large_checkpoint.zip
+    unzip Tranception_Large_checkpoint.zip
+    rm Tranception_Large_checkpoint.zip
+
+.. code-block:: bash
+    git clone https://github.com/salesforce/progen
+    cd progen/progen2
+
+.. code-block:: bash
+    # rertrieve the checkpoint
+    model=progen2-base
+    wget -P checkpoints/${model} https://storage.googleapis.com/sfr-progen-research/checkpoints/${model}.tar.gz
+    tar -xvf checkpoints/${model}/${model}.tar.gz -C checkpoints/${model}/
+
+.. code-block:: bash
+    git clone https://github.com/dauparas/LigandMPNN.git
+    cd LigandMPNN
+
+.. code-block:: bash
+    # retrieve the model parameters
+    mkdir -p model_params
+    wget -q https://files.ipd.uw.edu/pub/ligandmpnn/ligandmpnn_v_32_020_25.pt -O model_params/ligandmpnn_v_32_020_25.pt
+    wget -q https://files.ipd.uw.edu/pub/ligandmpnn/proteinmpnn_v_48_020.pt -O model_params/proteinmpnn_v_48_020.pt
+
+For Rosetta, you must also install the source. Please follow the installation instructions at https://docs.rosettacommons.org/demos/latest/tutorials/install_build/install_build
+Once you have downloaded the Rosetta source bundle, you can follow the steps at the link, some of which are reproduced below:
+.. code-block:: bash
+    tar -xvjf /path/to/source/rosetta_src_3.14_bundle.tar.bz2
+    cd rosetta*/main/source
+    ./scons.py -j <number_of_cores_to_use> mode=release bin
+
+**Step 3 - update the config.py**
+Once all packages in **Step 2** have been downloaded and/or installed as described, continue to the **config.py** and update the paths
+to the package directories.
+.. code-block:: bash
+    TRANCEPTION_DIR = "/path/to/Tranception"
+    PROGEN_DIR_PATH = "/path/to/progen/progen2"
+    LIGAND_MPNN_BIN = "/path/to/LigandMPNN"
+    ROSETTA_BIN_PATH = "/path/to/rosetta.source.release-371/main/source/bin"
+
+Also update the following paths in the **config.py** file:
+.. code-block:: bash
+    # Your conda base path
+    CONDA_BASE="/path/to/conda"
+    # You model cache path
+    MODEL_CACHE = "/path/to/MuteMe/model_cache"
+    # Allocation/charge account.
+    SLURM_ACCOUNT = "CHANGEME"
+    # Job notification
+    SLURM_MAIL_USER = "CHANGEME@email.edu"
+
+    # You should also double check the slurm directives in config.py are to your liking.
+    # These may need to be updated based on your specific cluster configuration.
+
+**Step 4 — per-model environment setup.** Each prediction model has its own environment and is
 needed only if you intend to run that model. MuteMe runs every model inside a
 container by default (``USE_CONTAINERS = 1`` in ``muteme/config.py``), so building
 the images is the recommended path: see

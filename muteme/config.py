@@ -9,7 +9,7 @@ import shutil
 USE_CONTAINERS = 1
 
 # Base conda environment path. Update it regardless of whether containers are used or not.
-CONDA_BASE = "/resnick/groups/shapirolab/idev/installs/miniconda3"
+CONDA_BASE = "/path/to/miniconda3"
 
 ####### IF USING CONDA ENVIRONMENTS AND USE_CONTAINERS = 0, UPDATE THESE VARIABLES TO BE
 ####### THE PATHS TO THE CONDA ENVIRONMENTS. If USE_CONTAINERS = 1, do not change the values.
@@ -39,17 +39,16 @@ ENV_SETUP_TEMPLATE = (
 
 ######### FOR BOTH EXECUTION STRATEGIES, UPDATE THE INFORMATION BELOW ###############
 # Package directories that need to be installed for execution.
-TRANCEPTION_DIR = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/Tranception" # update this to setup the Tranception directory
+TRANCEPTION_DIR = "/path/to/Tranception" # update this to setup the Tranception directory
 
-PROGEN_DIR_PATH = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/progen/progen2"
+PROGEN_DIR_PATH = "/path/to/progen/progen2"
 
-LIGAND_MPNN_BIN = "/resnick/groups/shapirolab/idev/data/semper_mutate/packages/LigandMPNN"
+LIGAND_MPNN_BIN = "/path/to/LigandMPNN"
 
-ROSETTA_BIN_PATH = "/central/groups/shapirolab/idev/data/semper_mutate/packages/rosetta.source.release-371/main/source/bin"
+ROSETTA_BIN_PATH = "/path/to/rosetta.source.release-371/main/source/bin"
 
-
-# Model Cache
-MODEL_CACHE = "/resnick/groups/shapirolab/idev/MuteMe/model_cache" # update this to setup a cache
+# Model Cache. Update where you would like the model cache to be located.
+MODEL_CACHE = "/path/to/MuteMe/model_cache" # update this to setup a cache
 os.environ.setdefault("HF_HOME", MODEL_CACHE)
 
 os.environ.setdefault("TORCH_HOME", MODEL_CACHE)

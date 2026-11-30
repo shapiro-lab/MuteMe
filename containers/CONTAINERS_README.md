@@ -11,7 +11,7 @@ code or the weights, which are third-party and must be obtained separately:
 
 **A Slurm cluster is required.** The pipeline submits work with `sbatch`
 
-## 1. Clone and install base environment
+## 1. Clone and install base environment (if you have not already done so)
 
 ```bash
 git clone https://github.com/shapiro-lab/MuteMe.git
@@ -73,7 +73,7 @@ apptainer pull containers/images/proteinmpnn_ddg_1.0.0_base.sif \
 ## 3. Point the pipeline at your paths
 
 `muteme/config.py` carries absolute paths from the machine these runs were
-produced on. Edit these to match your site:
+produced on. Edit these to match your site (if you haven't already):
 
 ```python
 LIGAND_MPNN_BIN   = ".../packages/LigandMPNN"
@@ -102,8 +102,8 @@ with a warning rather than failing the job.
 
 Run the demo notebook at demo/gvpn/demo_gvpn.ipynb
 
-Cells submit Slurm jobs and must be run **in order**. Complete each step and wait for all jobs
-to complete before moving onto the next step.
+Cells submit Slurm jobs and must be run **in order**. Complete each step and **wait** for all jobs
+to complete before moving onto the next step in the notebook.
 
 ## 6. Outputs
 
