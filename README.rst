@@ -198,7 +198,7 @@ Estimated runtimes for each model are provided for GvpN in the demo notebook.
 Usage
 -----
 For a full example of the end-to-end MuteMe workflow — library design, Slurm-based scoring across
-multiple models, and downstream analysis — see``demo/gvpn/demo_gvpn.ipynb``.
+multiple models, and downstream analysis — see `the GvpN demo notebook <demo/gvpn/demo_gvpn.ipynb>`_.
 
 License
 -------
