@@ -88,6 +88,7 @@ Model checkpoints may need to be downloaded for some of these packages.
 
     # retrieve the model parameters
     mkdir -p model_params
+    cd model_params
     wget -q https://files.ipd.uw.edu/pub/ligandmpnn/ligandmpnn_v_32_020_25.pt -O model_params/ligandmpnn_v_32_020_25.pt
     wget -q https://files.ipd.uw.edu/pub/ligandmpnn/proteinmpnn_v_48_020.pt -O model_params/proteinmpnn_v_48_020.pt
 
