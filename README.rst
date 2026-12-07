@@ -63,6 +63,7 @@ Model checkpoints may need to be downloaded for some of these packages.
 .. code-block:: bash
 
     # rertrieve the model checkpoint
+    cd Tranception
     curl -o Tranception_Large_checkpoint.zip https://marks.hms.harvard.edu/tranception/Tranception_Large_checkpoint.zip
     unzip Tranception_Large_checkpoint.zip
     rm Tranception_Large_checkpoint.zip
@@ -99,6 +100,7 @@ Once you have downloaded the Rosetta source bundle, you can follow the steps at 
     tar -xvjf /path/to/source/rosetta_src_3.14_bundle.tar.bz2
     cd rosetta*/main/source
     ./scons.py -j <number_of_cores_to_use> mode=release bin
+    # you will need to use python version 3.9 for the rosetta build.
 
 **Step 3 - update the config.py**
 Once all packages in **Step 2** have been downloaded and/or installed as described, continue to the **config.py** and update the paths

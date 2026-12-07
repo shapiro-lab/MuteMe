@@ -30,6 +30,7 @@ On a machine with `podman` (build host). Each image is built from the matching
 
 ```bash
 cd containers
+mkdir -p logs
 ./validate/rebuild_all.sh          
 ```
 
