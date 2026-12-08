@@ -1,0 +1,238 @@
+# MuteMe provenance manifest
+#
+# Every hash below was computed on this filesystem, not transcribed from a README.
+# Regenerate with:  make manifest   (Phase 1)
+
+manifest_version: 1
+generated: 2026-11-22
+repo_branch: feature-muteme-submission
+
+runtime:
+  base_image: docker.io/mambaorg/micromamba:2.10.0-ubuntu24.04
+  # No CUDA base layer: torch pip wheels bundle their own nvidia-*-cu12 libraries.
+  # GPU access is driver passthrough (apptainer --nv / docker --gpus all).
+  hpc_runtime: apptainer/1.3.3-gcc-13.2.0-i5n6b74
+  build_runtime: podman 5.2.2 (rootless, graphroot on node-local xfs)
+  legacy_runtime_replaced: singularity 3.8.6 (was provided by the proteinmpnn_ddg
+                           conda env, whose yml no longer solves — see docs/phase_0.md §3.5)
+
+models:
+
+  glm2:
+    image:
+      name: muteme-glm2
+      tag: "1.0"
+      built_from: environments/glm2_env.yml
+      build_method: yml
+      sif: containers/images/muteme-glm2_1.0.sif
+      sif_size_gb: 3.07
+      sif_sha256: bb66b25e2ae5d8b92b43a6a211379cf35e58eaf8aceb7dd1073f3bb9f1ab955a
+    gpu: true
+    env: {python: "3.13", torch: 2.6.0, torch_build: 2.7.0+cu126, cuda: "12.6"}
+    checkpoint:
+      source: huggingface:tattabio/gLM2_650M
+      revision: 3c4037ae578193e1c012732e28ef24a54cdb15e5
+      file: model.safetensors
+      sha256: 5fe88d1327accf1480a9c410f667c499387c141ec777a3f77d8635d28efc524e
+    notes:
+      - "dtype: bfloat16. The released checkpoint is fp32 (234/234 F32 tensors) and the
+         config declares fp32; bf16 is chosen deliberately and must be stated in methods."
+      - "revision= must be pinned in code: trust_remote_code=True executes
+         modeling_glm2.py / configuration_glm2.py / glm_tokenizer.py fetched from the Hub."
+      - "Context is 4096 tokens. The 2048 figure in an earlier draft of this file was
+         wrong: it came from a 1-vs-5 split read off a single target rather than
+         measured across all six, and recovery has no positional trend (the best
+         recovery, 58.0%, is at token 3448 and the worst, 18.7%, at token 2987).
+         The gvpn input is 4046 tokens, so nothing is out of context."
+
+  esmc:
+    image:
+      name: muteme-esmc
+      tag: "1.0"
+      built_from: environments/esmc_env.yml
+      build_method: yml
+      podman_image_id: 11ae6ada2b214959630db4f733a6273d89e9120a316c70c67bb3541ff38508d2
+      size_gb: 6.82
+      sif: containers/images/muteme-esmc_1.0.sif
+      sif_size_gb: 3.30
+      sif_sha256: cf083005c8741f3b3349c141817fef8460b39743a1784f8ec6bdcc8e90056068
+      validated: "gvpn 120 mutants x 2 strategies, max abs diff 5.15e-05"
+      resolved_versions: {python: 3.13.2, torch: 2.6.0+cu124, numpy: 1.26.4,
+                          pandas: 2.2.3, biotite: 0.41.2, sentencepiece: 0.2.0, esm: 3.1.5post1}
+    gpu: false
+    env: {python: "3.13", torch: 2.6.0+cu124, cuda: "12.4"}
+    checkpoint:
+      source: huggingface:EvolutionaryScale/esmc-600m-2024-12
+      revision: e4d83bc7e10fd55c92e598e545f4a76bf04a6e5c
+      pinned_by: cache-hash
+    notes:
+      - "ESMC.from_pretrained(model_name, device) exposes no revision parameter and
+         esm.pretrained never calls hf_hub_download/snapshot_download, so this checkpoint
+         cannot be pinned in code. Pinned by binding the populated cache + this revision."
+      - "biotite==0.41.2 and sentencepiece==0.2.0 have no cp313 wheel and compile from
+         source in the builder stage; byte-identity of those two is established by
+         validation, not by the pin."
+
+  esm_msa_1b:
+    image:
+      name: muteme-esm-msa-1b
+      tag: "1.0"
+      built_from: environments/esmfold.yml
+      build_method: yml
+      sif: containers/images/muteme-esm-msa-1b_1.0.sif
+      sif_size_gb: 1.83
+      sif_sha256: af47dfe9ad9fc49ef056cb76155dd062154c7ca2c6106a319673ae93decfe2d3
+      yml_fixes:
+        - "dropped pip torch==1.12.0, which conflicted with conda pytorch=1.11.0;
+           import torch resolves to the conda build (1.11.0.post2)"
+        - "dllogger==1.0.0 is not on PyPI; repinned to the git commit recorded in
+           the installed dist-info direct_url.json
+           (0540a43971f4a8a16693a9de9de73c1072020769)"
+    gpu: false
+    env: {python: "3.7", torch: 1.11.0.post2}
+    checkpoint:
+      source: "https://dl.fbaipublicfiles.com (torch.hub, fixed URL)"
+      files:
+        - {file: esm_msa1b_t12_100M_UR50S.pt, size_mb: 1323,
+           sha256: b8f276f513fd8bdfcb0c8ae38371075e35f4af559449e5212374a08880a20429}
+        - {file: esm_msa1b_t12_100M_UR50S-contact-regression.pt,
+           sha256: 003b2a704d26cf2326a0915bcbc9c8b5aeaaa21fae061052c49302af8156da66}
+    notes:
+      - "build_method DECIDED: yml. The pip torch==1.12.0 line was dropped, since the
+         conda pytorch=1.11.0 is what `import torch` resolves to in the live env
+         (1.11.0.post2) and pinning both does not solve."
+      - "fair-esm==2.0.1 is NOT a PyPI release -- PyPI stops at 2.0.0. The live env
+         installed it from a local clone of facebookresearch/esm whose tracked files are
+         unmodified at commit 2b369911bb5b4b0dda914521b9475cad1656b2ac, where esm/version.py
+         reads 2.0.1. The yml now pins that commit by git URL. A plain `==2.0.1` resolved
+         to nothing, which is what left the first image with no esm package at all."
+      - "MSA subsampling is deterministic: read_msa takes the FIRST nseq via islice."
+      - "Loaded by NAME, not path, so pretrained.load_model_and_alphabet resolves it
+         through torch.hub. config.py now sets TORCH_HOME=MODEL_CACHE and both
+         predict_*_cpu.py import config, so the checkpoint comes from the repo cache
+         rather than whatever sits in the user's home. Both files were copied in and
+         their sha256 verified against the values above."
+
+  tranception:
+    image:
+      name: muteme-tranception
+      tag: "1.0"
+      built_from: environments/tranception_env.yml
+      build_method: yml
+      sif: containers/images/muteme-tranception_1.0.sif
+      sif_size_gb: 1.77
+      sif_sha256: 377ca24fca5636917151481ca51fce40c1260984718d03970fc940cec0bec262
+    gpu: false
+    env: {python: "3.8", torch: 1.9.1, cuda: "10.2"}
+    checkpoint:
+      source: local
+      file: Tranception_Large/pytorch_model.bin
+      size_gb: 2.67
+      sha256: e3ee11f9fa7cca8f7859d63769a40ef788f3f32967b5a9ec32bbb2c1f35b0bea
+    notes:
+      - "CUDA 10.2 caps at sm_75, but this model runs CPU-only in this pipeline
+         (gpu=False), so the CUDA ceiling is never exercised."
+      - "retrieval_inference_weight=0.6 multiplies the MSA prior; (1-alpha)=0.4 the model."
+      - "Verified against the live env: torch 1.9.1, transformers 4.17.0, tokenizers 0.11.6."
+      - "jax 0.3.0 + jaxlib 0.4.13 is an incompatible pairing and raises on import --
+         in the live tranception_env and in this image identically. Nothing in the
+         Tranception repository imports jax, so it affects no result. It is kept rather
+         than dropped because the point of this file is to record the env the published
+         numbers came from; reproducing its inert breakage is evidence the build is
+         faithful, and the jaxlib pin is only obtainable from Google's jax index."
+
+  progen2:
+    image:
+      name: muteme-progen
+      tag: "1.0"
+      built_from: environments/progen_env.yml
+      build_method: yml
+      sif: containers/images/muteme-progen_1.0.sif
+      sif_size_gb: 2.02
+      sif_sha256: da6572c963326093ad30d31040fbdf639949882b547b6dcab915cee965f4e194
+    gpu: false
+    env: {python: "3.8", torch: 1.9.0+cu111, cuda: "11.1"}
+    checkpoint:
+      source: local
+      file: progen2-base/pytorch_model.bin
+      size_gb: 1.42
+      sha256: 393126403594e4c0d3d1a9eef06a3e92614c979af907f6aca06eb882b7c8aea8
+    notes:
+      - "torch==1.9.0+cu111 is NOT on PyPI (PyPI now starts at 1.13.0). Requires
+         --extra-index-url https://download.pytorch.org/whl/cu111 or conda-pack."
+      - "Runs CPU/fp32 in production (no --gres). Never mix GPU and CPU results:
+         the entire demo ll_mean range is 0.117 nats."
+
+  ligandmpnn:
+    image:
+      name: muteme-ligandmpnn
+      tag: "1.0"
+      built_from: environments/ligandmpnn_env.yml
+      build_method: yml
+      sif: containers/images/muteme-ligandmpnn_1.0.sif
+      sif_size_gb: 2.80
+      sif_sha256: ac2fe03e7f59c59923d89c932175fdfe0c4f540065690531daa3018baa8006f6
+    gpu: false
+    env: {python: "3.11", torch: 2.2.1+cu121, cuda: "12.1"}
+    checkpoints:
+      - {file: ligandmpnn_v_32_020_25.pt,
+         sha256: 42caaa5cdb380867d2b31c30de4ab53ea89171279b3a0732ddf94bc4d3cb6981}
+      - {file: proteinmpnn_v_48_020.pt,
+         sha256: c9cb4a671d79604111231f8dbfc7c590e06f1197453b7a6854ac6661a642f5bd}
+    notes:
+      - "score.py never passes --seed and its default 0 is falsy -> RANDOM seed.
+         Must be pinned before any rerun comparison."
+      - "single_aa_score() ignores symmetry_residues and chain_mask."
+
+  proteinmpnn_ddg:
+    image:
+      name: ghcr.io/peptoneltd/proteinmpnn_ddg
+      tag: 1.0.0_base
+      digest: sha256:a4b317b8964d5b778fe7354affa4e11ed8d174ec2edc9569093f109c0c03bc13
+      build_method: upstream-reuse
+    gpu: true
+    local_sif_sha256: 62e6ec78edc43b04d915f07cfbcd22397716c59d956070b791b3541209b27041
+    notes:
+      - "Pin by digest, not by tag: 1.0.0_base is mutable."
+      - "Pull ONCE into CONTAINER_DIR. The current per-job pull plus the missing path
+         separator at muteme.py:1252 produced 8 copies of a 4.38 GB image (~35 GB)."
+      - "Output is a logit difference in nats, POSITIVE = stabilizing — the opposite of
+         thermodynamic ddG convention despite the _ddg column name."
+
+  rosetta:
+    image:
+      name: muteme-rosetta
+      tag: "1.0"
+      built_from: environments/rosetta_cml.yml
+      build_method: yml
+      sif: containers/images/muteme-rosetta_1.0.sif
+      sif_size_gb: 0.42
+      sif_sha256: 886131147845f678c4865bce6fb0cba3c177a54522e508bd3e3128edf298514b
+    gpu: false
+    env: {python: "3.13"}
+    external_dependency:
+      name: Rosetta
+      version: source release-371
+      licensed: true
+      shipped_in_image: false
+      note: "Binaries are bound from the host at runtime. The user installs Rosetta
+             under their own licence; ROSETTA_BIN_PATH is bind-mounted."
+    notes:
+      - "cartesian_ddg appends to .ddg files. Rerunning into a populated directory makes
+         parse_cart_ddg.py average old and new runs. Clean the directory first."
+      - "neg_ddg = -(mean(MUT) - mean(WT)) — the only sign flip in the pipeline."
+
+  muteme_core:
+    image:
+      name: muteme-core
+      tag: "1.0"
+      built_from: environments/muteme.yml
+      build_method: yml
+      sif: containers/images/muteme-core_1.0.sif
+      sif_size_gb: 0.61
+      sif_sha256: 46c1d5ff2dbf424642022f97efb5e159b51a52b392af3c9c42d3062cc67de6af
+    gpu: false
+    env: {python: "3.9", torch: 2.8.0+cpu}
+    notes:
+      - "environments/muteme.yml MUST be regenerated before use: it is hand-written with
+         12 completely unpinned packages. conda env export -n muteme_env."

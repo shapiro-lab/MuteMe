@@ -1,0 +1,47 @@
+# Build one model environment from its exported yml.
+
+FROM docker.io/mambaorg/micromamba:2.10.0-ubuntu24.04 AS builder
+ARG ENV_YML
+ARG SMOKE_IMPORT
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates build-essential cmake pkg-config git \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PIP_NO_CACHE_DIR=1
+
+COPY conda-env.yml /tmp/conda-env.yml
+COPY pip-reqs.txt /tmp/pip-reqs.txt
+
+RUN set -eu; \
+    micromamba create -y -p /opt/env -f /tmp/conda-env.yml; \
+    if [ -s /tmp/pip-reqs.txt ]; then \
+        /opt/env/bin/python -m pip --version > /dev/null 2>&1 \
+          || micromamba install -y -p /opt/env pip; \
+        /opt/env/bin/python -m pip install --no-cache-dir -r /tmp/pip-reqs.txt; \
+    fi; \
+    micromamba clean --all --yes; \
+    rm /tmp/conda-env.yml /tmp/pip-reqs.txt; \
+    rm -rf /root/.cache; \
+    find /opt/env -name '__pycache__' -type d -prune -exec rm -rf {} + 2> /dev/null || :; \
+    \
+   
+    /opt/env/bin/python -m pip check \
+      || echo "[build] WARNING: pip check reports conflicts" >&2; \
+    for mod in $(echo "${SMOKE_IMPORT:-}" | tr ',' ' '); do \
+        /opt/env/bin/python -c "import $mod" \
+          || { echo "[build] FATAL: import $mod failed" >&2; exit 1; }; \
+        echo "[build] import $mod ok"; \
+    done
+
+FROM docker.io/mambaorg/micromamba:2.10.0-ubuntu24.04
+ARG ENV_YML
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates procps && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /opt/env /opt/env
+LABEL org.opencontainers.image.source="MuteMe environments/${ENV_YML}"
+ENV PATH=/opt/env/bin:$PATH \
+    PYTHONNOUSERSITE=1 \
+    MPLBACKEND=Agg
+

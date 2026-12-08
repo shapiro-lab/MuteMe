@@ -1,0 +1,15 @@
+mutant,reason
+"('M40F',)",['similar physio-chem to wt']
+"('M40I',)","['from full predictions of models in final set', 'top 4 across all models']"
+"('M40L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'lcb_bandit', 'top 4 across all models']"
+"('M40V',)","['from full predictions of models in final set', 'ucb_bandit']"
+"('M48F',)",['similar physio-chem to wt']
+"('M48I',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'top 4 across all models', 'diverse from wt']"
+"('M48L',)",['from full predictions of models in final set']
+"('M48Q',)",['ucb_bandit']
+"('M48V',)","['from full predictions of models in final set', 'lcb_bandit', 'top 4 across all models']"
+"('M78E',)",['from full predictions of models in final set']
+"('M78I',)","['from full predictions of models in final set', 'ucb_bandit']"
+"('M78L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'lcb_bandit', 'top 4 across all models']"
+"('M78T',)",['diverse from wt']
+"('M78V',)","['from full predictions of models in final set', 'top 4 across all models', 'similar physio-chem to wt']"

@@ -1,0 +1,31 @@
+mutant,reason
+"('M193I',)",['ucb_bandit']
+"('M193L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'top 4 across all models']"
+"('M193R',)","['lcb_bandit', 'top 4 across all models']"
+"('M193V',)",['similar physio-chem to wt']
+"('M201A',)","['from full predictions of models in final set', 'top 4 across all models']"
+"('M201I',)",['ucb_bandit']
+"('M201L',)","['from full predictions of models in final set', 'ucb_ci']"
+"('M201V',)","['mean', 'lcb_ci', 'lcb_bandit', 'top 4 across all models', 'similar physio-chem to wt']"
+"('M251H',)",['top 4 across all models']
+"('M251I',)",['from full predictions of models in final set']
+"('M251K',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'ucb_bandit']"
+"('M251Q',)","['lcb_ci', 'lcb_bandit', 'top 4 across all models']"
+"('M251V',)",['similar physio-chem to wt']
+"('M286A',)",['top 4 across all models']
+"('M286D',)","['from full predictions of models in final set', 'ucb_ci']"
+"('M286E',)","['mean', 'top 4 across all models']"
+"('M286F',)","['lcb_bandit', 'similar physio-chem to wt']"
+"('M286P',)",['ucb_bandit']
+"('M286W',)",['from full predictions of models in final set']
+"('M286Y',)",['lcb_ci']
+"('M58F',)",['similar physio-chem to wt']
+"('M58I',)","['from full predictions of models in final set', 'mean', 'top 4 across all models']"
+"('M58K',)",['ucb_ci']
+"('M58Q',)","['lcb_ci', 'lcb_bandit']"
+"('M58V',)",['top 4 across all models']
+"('M58W',)","['from full predictions of models in final set', 'ucb_bandit']"
+"('M69A',)",['top 4 across all models']
+"('M69I',)",['similar physio-chem to wt']
+"('M69L',)","['from full predictions of models in final set', 'mean', 'lcb_ci', 'lcb_bandit', 'top 4 across all models']"
+"('M69S',)","['from full predictions of models in final set', 'ucb_ci', 'ucb_bandit']"
