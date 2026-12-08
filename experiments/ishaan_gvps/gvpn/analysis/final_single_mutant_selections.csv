@@ -1,0 +1,36 @@
+mutant,reason
+"('M193A',)",['from full predictions of models in final set']
+"('M193F',)",['similar physio-chem to wt']
+"('M193I',)","['from full predictions of models in final set', 'top 4 across all models']"
+"('M193L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'ucb_bandit', 'lcb_bandit', 'top 4 across all models']"
+"('M193R',)",['from full predictions of models in final set']
+"('M201L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'ucb_bandit', 'top 4 across all models']"
+"('M201V',)","['from full predictions of models in final set', 'lcb_ci', 'lcb_bandit', 'top 4 across all models', 'similar physio-chem to wt']"
+"('M201Y',)",['from full predictions of models in final set']
+"('M251A',)","['from full predictions of models in final set', 'top 4 across all models', 'diverse from wt']"
+"('M251D',)",['ucb_bandit']
+"('M251E',)",['from full predictions of models in final set']
+"('M251F',)",['similar physio-chem to wt']
+"('M251I',)","['from full predictions of models in final set', 'lcb_bandit']"
+"('M251K',)",['from full predictions of models in final set']
+"('M251L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'top 4 across all models']"
+"('M251S',)",['from full predictions of models in final set']
+"('M251T',)",['diverse from wt']
+"('M286D',)","['from full predictions of models in final set', 'ucb_bandit']"
+"('M286E',)",['from full predictions of models in final set']
+"('M286F',)",['from full predictions of models in final set']
+"('M286L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'top 4 across all models']"
+"('M286R',)","['from full predictions of models in final set', 'diverse from wt']"
+"('M286S',)",['from full predictions of models in final set']
+"('M286V',)","['lcb_bandit', 'top 4 across all models', 'similar physio-chem to wt']"
+"('M286W',)",['from full predictions of models in final set']
+"('M58F',)","['top 4 across all models', 'similar physio-chem to wt']"
+"('M58I',)",['from full predictions of models in final set']
+"('M58L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'ucb_bandit', 'lcb_bandit', 'top 4 across all models']"
+"('M58R',)","['from full predictions of models in final set', 'diverse from wt']"
+"('M69C',)",['from full predictions of models in final set']
+"('M69F',)",['similar physio-chem to wt']
+"('M69I',)","['from full predictions of models in final set', 'ucb_ci', 'ucb_bandit']"
+"('M69L',)","['from full predictions of models in final set', 'mean', 'lcb_ci', 'lcb_bandit', 'top 4 across all models']"
+"('M69T',)",['diverse from wt']
+"('M69V',)","['from full predictions of models in final set', 'top 4 across all models']"

@@ -1,0 +1,5 @@
+mutant,reason
+"('M11A',)",['diverse from wt']
+"('M11I',)","['from full predictions of models in final set', 'top 4 across all models', 'similar physio-chem to wt']"
+"('M11L',)","['from full predictions of models in final set', 'mean', 'ucb_ci', 'lcb_ci', 'ucb_bandit', 'lcb_bandit', 'top 4 across all models']"
+"('M11T',)",['from full predictions of models in final set']
