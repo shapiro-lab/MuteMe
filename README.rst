@@ -20,11 +20,9 @@ Citation
 --------
 This package is described in:
 
-    <FILL IN: preprint/manuscript citation>
+    https://www.biorxiv.org/content/10.64898/2026.12.01.767726v1
 
 If you use MuteMe, please cite the above and the original publication(s) describing the model(s) you used for zero-shot prediction:
-
-    <FILL IN: Zenodo (or equivalent) DOI, created at or before submission>
 
 System requirements
 --------------------
@@ -135,6 +133,8 @@ container by default (``USE_CONTAINERS = 1`` in ``muteme/config.py``), so buildi
 the images is the recommended path: see
 `the container guide <containers/CONTAINERS_README.md>`_. Remember to install the required package directories
 for Tranception, Progen2, LigandMPNN, and Rosetta and provide the paths in the **config.py** file.
+
+We recommend you go the container guide now and follow the remaining installation instructions there. 
 
 To use conda environments instead, set ``USE_CONTAINERS = 0`` and install only the
 ones you need, as described by the original implementation guides.
